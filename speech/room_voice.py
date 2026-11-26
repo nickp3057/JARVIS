@@ -1116,10 +1116,16 @@ def _on_alert(alert) -> None:  # noqa: ANN001 - brain.event_bus.Alert
     room (chime first, desk and iPads together), so a notification sound
     never comes without words. Not passive ones, not the wake-up alarm (it
     has its own ring), not in quiet hours, not while the room is away
-    (``away_hush``); ``ROOM_ALERTS=0`` turns it off."""
+    (``away_hush``), and not from a source in ``ROOM_SILENT_ALERT_SOURCES``
+    (default ``investing,schwab``: money news reaches the phone, never the
+    speaker; Nick got read market-open drops in bed); ``ROOM_ALERTS=0``
+    turns it off."""
     if _voice is None or not alert.push or alert.grouping.get("passive"):
         return
     if alert.kind.startswith("wake"):
+        return
+    silent = os.getenv("ROOM_SILENT_ALERT_SOURCES", "investing,schwab")
+    if str(alert.source or "").strip().lower() in {s.strip().lower() for s in silent.split(",") if s.strip()}:
         return
     if os.getenv("ROOM_ALERTS", "1").strip().lower() in ("0", "off", "false", "no"):
         return

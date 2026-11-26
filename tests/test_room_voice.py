@@ -160,6 +160,11 @@ class RoomAlertTests(unittest.TestCase):
         self.assertEqual(self._run(self._alert(kind="wake_up")), [])
         self.assertEqual(self._run(self._alert(), env={"ROOM_ALERTS": "0"}), [])
 
+    def test_money_alerts_stay_off_the_speaker(self) -> None:
+        self.assertEqual(self._run(self._alert(kind="investing", source="investing", severity="warning")), [])
+        self.assertEqual(self._run(self._alert(kind="schwab_login", source="schwab")), [])
+        self.assertEqual(len(self._run(self._alert(source="investing"), env={"ROOM_SILENT_ALERT_SOURCES": ""})), 1)
+
     def test_silent_while_away(self) -> None:
         self.assertEqual(self._run(self._alert(), away=True), [])
         self.assertEqual(len(self._run(self._alert(), away=True, env={"ROOM_AWAY_MUTE": "0"})), 1)
