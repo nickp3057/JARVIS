@@ -1331,9 +1331,12 @@ struct JarvisAPIClient {
         try await getJSON(DonnaState.self, path: "api/donna")
     }
 
-    func donnaSend(_ text: String) async throws -> DonnaReply {
-        struct Body: Encodable { let text: String }
-        return try await patient.postJSON(DonnaReply.self, path: "api/donna/message", body: Body(text: text))
+    /// `sharedText` / `images` (JPEG): a text thread he wants help answering.
+    func donnaSend(_ text: String, sharedText: String = "", images: [Data] = []) async throws -> DonnaReply {
+        struct Body: Encodable { let text: String; let shared_text: String; let images: [String] }
+        return try await patient.postJSON(DonnaReply.self, path: "api/donna/message",
+                                          body: Body(text: text, shared_text: sharedText,
+                                                     images: images.map { $0.base64EncodedString() }))
     }
 
     func donnaEnd() async throws {

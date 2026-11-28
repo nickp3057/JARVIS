@@ -1189,7 +1189,11 @@ def shopping_get_photo(item_id: int, _: None = Depends(authorize)) -> Response:
 
 
 class DonnaMessageRequest(BaseModel):
-    text: str = Field(min_length=1, max_length=8_000)
+    text: str = Field(default="", max_length=8_000)
+    # "Help me reply": a text thread pasted/exported, and/or screenshots of it
+    # (base64 JPEG/PNG, each up to ~4 MB). Read once, never stored as images.
+    shared_text: str = Field(default="", max_length=60_000)
+    images: list[str] = Field(default_factory=list, max_length=10)
 
 
 class DonnaImportRequest(BaseModel):
@@ -1214,7 +1218,9 @@ def donna_state(_: None = Depends(authorize)) -> dict[str, object]:
 def donna_message(request: DonnaMessageRequest, _: None = Depends(authorize)) -> dict[str, object]:
     from brain import donna
     try:
-        result = donna.reply(request.text)
+        if any(len(image) > 6_000_000 for image in request.images):
+            raise ValueError("One of those screenshots is too big.")
+        result = donna.reply(request.text, shared_text=request.shared_text, images=request.images)
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     except RuntimeError as exc:

@@ -25,6 +25,8 @@ struct JarvisCompanionApp: App {
         WindowGroup {
             RootView(chat: chat, hub: hub)
                 .environmentObject(settings)
+                // The share sheet's "Jarvis": a conversation for Donna to help answer.
+                .onOpenURL { DonnaPresenter.shared.openForShare($0) }
                 // onChange(of: scenePhase) misses the first .active at launch.
                 .task {
                     VoicePresence.shared.start(settings)
@@ -39,6 +41,7 @@ struct JarvisCompanionApp: App {
                         Task { await PushRegistrar.shared.refresh() }
                         Task { await PresenceGeofence.shared.refresh() }
                         VoicePresence.shared.start(settings)  // iPad: "Hey JARVIS" overlay
+                        DonnaPresenter.shared.openForShare()  // a share the app couldn't be opened for
                     case .inactive, .background:
                         chat.appBecameInactive()
                         if phase == .background { VoicePresence.shared.stop() }

@@ -1,3 +1,4 @@
+import PhotosUI
 import SwiftUI
 import UIKit
 
@@ -31,6 +32,8 @@ struct DonnaView: View {
     @State private var showingMemory = false
     @State private var showingImport = false
     @State private var ending = false
+    @State private var pickingScreenshots = false
+    @State private var picked: [PhotosPickerItem] = []
     /// Rebuilt whenever the box empties, so a long draft's height collapses
     /// and the keyboard can't commit a half-finished word back into it.
     @State private var composerID = UUID()
@@ -58,9 +61,24 @@ struct DonnaView: View {
             // idle session's note first) and the rings used to sit until it returned.
             withAnimation(reduceMotion ? nil : .spring(duration: 1.1, bounce: 0.15)) { unwound = true }
             await model.load()
+            model.pickUpShare()
         }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active { Task { await model.refresh() } }
+        }
+        .onChange(of: presenter.shareArrived) { model.pickUpShare() }
+        .photosPicker(isPresented: $pickingScreenshots, selection: $picked, maxSelectionCount: 10, matching: .screenshots)
+        .onChange(of: picked) { _, items in
+            guard !items.isEmpty else { return }
+            picked = []
+            Task {
+                var images: [Data] = []
+                for item in items {
+                    if let data = try? await item.loadTransferable(type: Data.self), let image = UIImage(data: data),
+                       let jpeg = DonnaShareInbox.jpeg(image) { images.append(jpeg) }
+                }
+                model.attach(images: images)
+            }
         }
         .sheet(isPresented: $showingMemory) { DonnaMemoryView(model: model) }
         .sheet(isPresented: $showingImport) { DonnaImportView(model: model) }
@@ -158,7 +176,24 @@ struct DonnaView: View {
         .padding(.horizontal, 24)
     }
 
-    private func bubble(_ message: DonnaMessage) -> some View {
+    @ViewBuilder private func bubble(_ message: DonnaMessage) -> some View {
+        if let shared = message.shared {
+            HStack {
+                Spacer(minLength: 48)
+                DonnaSharedThread(text: shared)
+            }
+        }
+        if !message.fromNick && DonnaSuggestions.has(message.text) {
+            HStack {
+                DonnaSuggestions(text: message.text)
+                Spacer(minLength: 32)
+            }
+        } else {
+            plainBubble(message)
+        }
+    }
+
+    private func plainBubble(_ message: DonnaMessage) -> some View {
         HStack {
             if message.fromNick { Spacer(minLength: 48) }
             Text(message.text)
@@ -181,8 +216,62 @@ struct DonnaView: View {
     // MARK: Composer
 
     private var composer: some View {
+        VStack(spacing: 8) {
+            if !model.attachment.isEmpty { attachmentStrip }
+            composerRow
+        }
+        .padding(.horizontal, 12)
+        .padding(.top, 6)
+        .padding(.bottom, 10)
+    }
+
+    /// What's going with the next message: screenshot thumbnails and/or the
+    /// pasted thread, with an x to drop it all.
+    private var attachmentStrip: some View {
+        HStack(spacing: 8) {
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 8) {
+                    ForEach(Array(model.attachment.images.enumerated()), id: \.offset) { _, data in
+                        if let image = UIImage(data: data) {
+                            Image(uiImage: image).resizable().scaledToFill()
+                                .frame(width: 44, height: 64).clipShape(.rect(cornerRadius: 8))
+                                .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(DonnaTheme.border))
+                        }
+                    }
+                    if !model.attachment.text.isEmpty {
+                        Label("Texts", systemImage: "text.bubble")
+                            .font(.footnote.weight(.semibold))
+                            .padding(.horizontal, 10).frame(height: 64)
+                            .background(DonnaTheme.card, in: .rect(cornerRadius: 8))
+                            .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(DonnaTheme.border))
+                    }
+                }
+            }
+            Button { model.attachment = DonnaShareItem() } label: {
+                Image(systemName: "xmark.circle.fill").font(.title3).foregroundStyle(.secondary)
+            }
+            .accessibilityLabel("Remove the shared conversation")
+        }
+        .accessibilityElement(children: .contain)
+    }
+
+    private var composerRow: some View {
         HStack(alignment: .bottom, spacing: 10) {
-            TextField("Talk to Donna", text: $model.draft, axis: .vertical)
+            Menu {
+                Button("Screenshots", systemImage: "photo.on.rectangle") { pickingScreenshots = true }
+                Button("Paste", systemImage: "doc.on.clipboard") { pasteConversation() }
+            } label: {
+                Image(systemName: "plus")
+                    .font(.body.weight(.semibold))
+                    .foregroundStyle(DonnaTheme.rose)
+                    .frame(width: 44, height: 44)
+                    .background(DonnaTheme.card, in: .circle)
+                    .overlay(Circle().strokeBorder(DonnaTheme.border))
+            }
+            .accessibilityLabel("Share a conversation")
+            .accessibilityHint("Screenshots or pasted texts for help replying")
+            TextField(model.attachment.isEmpty ? "Talk to Donna" : "What do you want to say? (optional)",
+                      text: $model.draft, axis: .vertical)
                 .lineLimit(1...6)
                 .focused($composing)
                 .id(composerID)
@@ -204,14 +293,18 @@ struct DonnaView: View {
                     .frame(width: 44, height: 44)
                     .background(DonnaTheme.rose, in: .circle)
             }
-            .disabled(model.draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || model.thinking)
-            .opacity(model.draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? 0.5 : 1)
+            .disabled(!model.canSend)
+            .opacity(model.canSend ? 1 : 0.5)
             .accessibilityLabel("Send")
             .sensoryFeedback(.impact(weight: .light), trigger: model.messages.count)
         }
-        .padding(.horizontal, 12)
-        .padding(.top, 6)
-        .padding(.bottom, 10)
+    }
+
+    /// Paste: screenshots or copied texts from the clipboard.
+    private func pasteConversation() {
+        let board = UIPasteboard.general
+        let images = (board.images ?? []).compactMap(DonnaShareInbox.jpeg)
+        model.attach(images: images, text: images.isEmpty ? (board.string ?? "") : "")
     }
 
     // MARK: Actions
@@ -388,5 +481,121 @@ struct DonnaImportView: View {
         }
         .tint(DonnaTheme.rose)
         .interactiveDismissDisabled(working)
+    }
+}
+
+
+// MARK: - Help me reply
+
+/// The conversation Nick shared, folded to one line; tap to read it as
+/// Donna read it.
+private struct DonnaSharedThread: View {
+    let text: String
+    @State private var open = false
+
+    var body: some View {
+        Button { withAnimation(.easeInOut(duration: 0.25)) { open.toggle() } } label: {
+            VStack(alignment: .leading, spacing: 6) {
+                Label(open ? "The conversation" : headline, systemImage: "text.bubble")
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(DonnaTheme.rose)
+                    .lineLimit(1)
+                if open {
+                    Text(text).font(.footnote).foregroundStyle(.primary)
+                        .multilineTextAlignment(.leading)
+                        .textSelection(.enabled)
+                }
+            }
+            .padding(.horizontal, 12).padding(.vertical, 8)
+            .background(DonnaTheme.card.opacity(0.7), in: .rect(cornerRadius: 14))
+            .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(DonnaTheme.border))
+        }
+        .buttonStyle(.plain)
+        .accessibilityHint(open ? "Hides the conversation" : "Shows the conversation")
+    }
+
+    private var headline: String {
+        let first = text.split(separator: "\n").first.map(String.init) ?? "Texts"
+        return first.hasPrefix("Chat with ") || first.hasPrefix("Reading ") ? first : "Shared texts"
+    }
+}
+
+/// Donna's answer when it offers replies: her read as normal text, and each
+/// suggested reply (a line in quotes) as its own row that copies on a tap,
+/// ready to paste into Messages.
+struct DonnaSuggestions: View {
+    let text: String
+    @State private var copied: Int?
+
+    enum Part: Hashable { case prose(String), reply(String) }
+
+    static func reply(in line: Substring) -> String? {
+        var t = line.trimmingCharacters(in: .whitespaces)
+        for prefix in ["- ", "• ", "* "] where t.hasPrefix(prefix) { t.removeFirst(prefix.count) }
+        if let dot = t.firstIndex(of: "."), t[..<dot].allSatisfy(\.isNumber), !t[..<dot].isEmpty {
+            t = String(t[t.index(after: dot)...]).trimmingCharacters(in: .whitespaces)
+        }
+        let opens: Set<Character> = ["\"", "“"], closes: Set<Character> = ["\"", "”"]
+        guard t.count > 2, let f = t.first, let l = t.last, opens.contains(f), closes.contains(l) else { return nil }
+        let inner = String(t.dropFirst().dropLast()).trimmingCharacters(in: .whitespaces)
+        return inner.isEmpty ? nil : inner
+    }
+
+    static func parts(_ text: String) -> [Part] {
+        var out: [Part] = []
+        var prose: [Substring] = []
+        func flush() {
+            let joined = prose.joined(separator: "\n").trimmingCharacters(in: .whitespacesAndNewlines)
+            if !joined.isEmpty { out.append(.prose(joined)) }
+            prose = []
+        }
+        for line in text.split(separator: "\n", omittingEmptySubsequences: false) {
+            if let r = reply(in: line) { flush(); out.append(.reply(r)) } else { prose.append(line) }
+        }
+        flush()
+        return out
+    }
+
+    static func has(_ text: String) -> Bool {
+        parts(text).contains { if case .reply = $0 { return true } else { return false } }
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            ForEach(Array(Self.parts(text).enumerated()), id: \.offset) { index, part in
+                switch part {
+                case .prose(let words):
+                    Text(words).font(.body).textSelection(.enabled)
+                case .reply(let words):
+                    Button { copy(words, index) } label: {
+                        HStack(alignment: .top, spacing: 10) {
+                            Text(words).font(.body).foregroundStyle(.primary)
+                                .multilineTextAlignment(.leading)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                            Image(systemName: copied == index ? "checkmark" : "doc.on.doc")
+                                .font(.footnote.weight(.semibold))
+                                .foregroundStyle(DonnaTheme.rose)
+                                .padding(.top, 3)
+                        }
+                        .padding(.horizontal, 12).padding(.vertical, 9)
+                        .background(DonnaTheme.rose.opacity(0.08), in: .rect(cornerRadius: 12))
+                        .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(DonnaTheme.rose.opacity(0.35)))
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(words)
+                    .accessibilityHint(copied == index ? "Copied" : "Copies this reply")
+                }
+            }
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 10)
+        .background(DonnaTheme.card, in: .rect(cornerRadius: 18))
+        .overlay(RoundedRectangle(cornerRadius: 18).strokeBorder(DonnaTheme.border))
+        .sensoryFeedback(.success, trigger: copied)
+    }
+
+    private func copy(_ words: String, _ index: Int) {
+        UIPasteboard.general.string = words
+        copied = index
     }
 }

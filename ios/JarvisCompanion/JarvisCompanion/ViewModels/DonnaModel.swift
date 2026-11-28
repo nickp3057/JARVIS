@@ -17,6 +17,18 @@ final class DonnaPresenter: ObservableObject {
     }
     @Published var unlocked = false
     var backgroundedAt: Date?
+    /// Bumped when the share sheet hands Donna a conversation, so an open
+    /// Donna picks it up too.
+    @Published private(set) var shareArrived = 0
+
+    /// `jarvis://donna-share` (the share sheet), or anything left waiting in
+    /// the inbox when the app comes forward: open Donna with it attached.
+    func openForShare(_ url: URL? = nil) {
+        if let url, url.host != "donna-share" { return }
+        guard url != nil || DonnaShareInbox.hasWaiting else { return }
+        shareArrived &+= 1
+        if !showing { withAnimation(.easeInOut(duration: 0.6)) { showing = true } }
+    }
 }
 
 /// Donna mode's state: this session's messages, sending, ending, and the
@@ -28,6 +40,8 @@ final class DonnaModel: ObservableObject {
     @Published private(set) var thinking = false
     @Published private(set) var loading = false
     @Published var draft = ""
+    /// A conversation waiting to go with the next message ("help me reply").
+    @Published var attachment = DonnaShareItem()
     @Published var error: String?
     @Published private(set) var hasCaseFile = false
 
@@ -56,17 +70,46 @@ final class DonnaModel: ObservableObject {
         }
     }
 
+    static let defaultAsk = "Help me figure out what to say back."
+
+    var canSend: Bool {
+        !thinking && (!draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || !attachment.isEmpty)
+    }
+
+    /// Anything the share sheet left for Donna joins the attachment.
+    func pickUpShare() {
+        guard let item = DonnaShareInbox.take() else { return }
+        attachment.images = Array((attachment.images + item.images).prefix(10))
+        if !item.text.isEmpty { attachment.text += (attachment.text.isEmpty ? "" : "\n\n") + item.text }
+    }
+
+    func attach(images: [Data] = [], text: String = "") {
+        attachment.images = Array((attachment.images + images).prefix(10))
+        let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !text.isEmpty { attachment.text += (attachment.text.isEmpty ? "" : "\n\n") + text }
+    }
+
     func send() {
-        let text = draft.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !text.isEmpty, !thinking else { return }
+        guard canSend else { return }
+        let shared = attachment
+        var text = draft.trimmingCharacters(in: .whitespacesAndNewlines)
+        if text.isEmpty { text = Self.defaultAsk }
         lastSent = (draft, Date())
         draft = ""
-        messages.append(DonnaMessage(role: "user", text: text, at: Date().timeIntervalSince1970))
+        attachment = DonnaShareItem()
+        let placeholder: String? = shared.isEmpty ? nil
+            : shared.images.isEmpty ? shared.text
+            : "Reading \(shared.images.count) screenshot\(shared.images.count == 1 ? "" : "s")…"
+        messages.append(DonnaMessage(role: "user", text: text, at: Date().timeIntervalSince1970, shared: placeholder))
         thinking = true
         Task {
             defer { thinking = false }
             do {
-                let reply = try await client().donnaSend(text)
+                let reply = try await client().donnaSend(text, sharedText: shared.text, images: shared.images)
+                if let read = reply.shared, let index = messages.lastIndex(where: { $0.fromNick && $0.text == text }) {
+                    let mine = messages[index]
+                    messages[index] = DonnaMessage(role: mine.role, text: mine.text, at: mine.at, shared: read)
+                }
                 messages.append(DonnaMessage(role: "assistant", text: reply.reply, at: Date().timeIntervalSince1970))
                 await Self.schedule(reply.checkins)
                 error = nil
@@ -77,7 +120,8 @@ final class DonnaModel: ObservableObject {
                 if await recover(sent: text) { return }
                 // Put the words back so nothing he wrote is lost.
                 if messages.last?.text == text { messages.removeLast() }
-                draft = text
+                draft = text == Self.defaultAsk && !shared.isEmpty ? "" : text
+                attachment = shared
                 self.error = error.localizedDescription
             }
         }

@@ -6,6 +6,9 @@ struct DonnaMessage: Codable, Identifiable, Hashable {
     let role: String
     let text: String
     let at: Double
+    /// A text thread Nick shared for help replying (read from screenshots or
+    /// pasted), shown as its own chip above his words.
+    var shared: String? = nil
 
     var id: String { "\(at)-\(role)" }
     var fromNick: Bool { role == "user" }
@@ -48,9 +51,11 @@ struct DonnaReply: Decodable {
     let reply: String
     let sessionID: Int
     let checkins: [DonnaCheckin]
+    /// The thread as Core read it, when this message shared one.
+    let shared: String?
 
     enum CodingKeys: String, CodingKey {
-        case reply, checkins
+        case reply, checkins, shared
         case sessionID = "session_id"
     }
 }

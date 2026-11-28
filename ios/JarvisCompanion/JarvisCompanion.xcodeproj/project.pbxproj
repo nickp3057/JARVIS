@@ -6,7 +6,18 @@
 	objectVersion = 77;
 	objects = {
 
+/* Begin PBXBuildFile section */
+		BB0000000000000000000010 /* JarvisShare.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = BB0000000000000000000001 /* JarvisShare.appex */; platformFilter = ios; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+/* End PBXBuildFile section */
+
 /* Begin PBXContainerItemProxy section */
+		BB000000000000000000000A /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 4A1F0A000000000000000001 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = BB0000000000000000000003;
+			remoteInfo = JarvisShare;
+		};
 		AA000000000000000000000A /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
 			containerPortal = 4A1F0A000000000000000001 /* Project object */;
@@ -16,13 +27,33 @@
 		};
 /* End PBXContainerItemProxy section */
 
+/* Begin PBXCopyFilesBuildPhase section */
+		BB0000000000000000000011 /* Embed Foundation Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				BB0000000000000000000010 /* JarvisShare.appex in Embed Foundation Extensions */,
+			);
+			name = "Embed Foundation Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
+
 /* Begin PBXFileReference section */
+		BB0000000000000000000001 /* JarvisShare.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = JarvisShare.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		4A1F0A000000000000000006 /* JarvisCompanion.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = JarvisCompanion.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		4A1F0A000000000000000007 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		AA0000000000000000000001 /* JarvisCompanionTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; path = JarvisCompanionTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
+		BB0000000000000000000002 /* JarvisShare */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = JarvisShare;
+			sourceTree = "<group>";
+		};
 		4A1F0A000000000000000004 /* JarvisCompanion */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
 			path = JarvisCompanion;
@@ -36,6 +67,13 @@
 /* End PBXFileSystemSynchronizedRootGroup section */
 
 /* Begin PBXFrameworksBuildPhase section */
+		BB0000000000000000000006 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		4A1F0A000000000000000009 /* Frameworks */ = {
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
@@ -58,6 +96,7 @@
 			children = (
 				4A1F0A000000000000000004 /* JarvisCompanion */,
 				AA0000000000000000000002 /* JarvisCompanionTests */,
+				BB0000000000000000000002 /* JarvisShare */,
 				4A1F0A000000000000000007 /* Info.plist */,
 				4A1F0A000000000000000003 /* Products */,
 			);
@@ -68,6 +107,7 @@
 			children = (
 				4A1F0A000000000000000006 /* JarvisCompanion.app */,
 				AA0000000000000000000001 /* JarvisCompanionTests.xctest */,
+				BB0000000000000000000001 /* JarvisShare.appex */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -82,10 +122,12 @@
 				4A1F0A000000000000000008 /* Sources */,
 				4A1F0A000000000000000009 /* Frameworks */,
 				4A1F0A00000000000000000A /* Resources */,
+				BB0000000000000000000011 /* Embed Foundation Extensions */,
 			);
 			buildRules = (
 			);
 			dependencies = (
+				BB0000000000000000000009 /* PBXTargetDependency */,
 			);
 			fileSystemSynchronizedGroups = (
 				4A1F0A000000000000000004 /* JarvisCompanion */,
@@ -116,6 +158,26 @@
 			productName = JarvisCompanionTests;
 			productReference = AA0000000000000000000001 /* JarvisCompanionTests.xctest */;
 			productType = "com.apple.product-type.bundle.unit-test";
+		};
+		BB0000000000000000000003 /* JarvisShare */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = BB0000000000000000000004 /* Build configuration list for PBXNativeTarget "JarvisShare" */;
+			buildPhases = (
+				BB0000000000000000000005 /* Sources */,
+				BB0000000000000000000006 /* Frameworks */,
+				BB0000000000000000000012 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				BB0000000000000000000002 /* JarvisShare */,
+			);
+			name = JarvisShare;
+			productName = JarvisShare;
+			productReference = BB0000000000000000000001 /* JarvisShare.appex */;
+			productType = "com.apple.product-type.app-extension";
 		};
 /* End PBXNativeTarget section */
 
@@ -148,11 +210,19 @@
 			targets = (
 				4A1F0A000000000000000005 /* JarvisCompanion */,
 				AA0000000000000000000003 /* JarvisCompanionTests */,
+				BB0000000000000000000003 /* JarvisShare */,
 			);
 		};
 /* End PBXProject section */
 
 /* Begin PBXResourcesBuildPhase section */
+		BB0000000000000000000012 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		4A1F0A00000000000000000A /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
@@ -163,6 +233,13 @@
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
+		BB0000000000000000000005 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		4A1F0A000000000000000008 /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
@@ -180,6 +257,12 @@
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
+		BB0000000000000000000009 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			platformFilter = ios;
+			target = BB0000000000000000000003 /* JarvisShare */;
+			targetProxy = BB000000000000000000000A /* PBXContainerItemProxy */;
+		};
 		AA0000000000000000000009 /* PBXTargetDependency */ = {
 			isa = PBXTargetDependency;
 			target = 4A1F0A000000000000000005 /* JarvisCompanion */;
@@ -304,7 +387,7 @@
 				CODE_SIGN_ENTITLEMENTS = JarvisCompanion.entitlements;
 				"CODE_SIGN_ENTITLEMENTS[sdk=macosx*]" = "JarvisCompanion-Mac.entitlements";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 380;
+				CURRENT_PROJECT_VERSION = 381;
 				DERIVE_MACCATALYST_PRODUCT_BUNDLE_IDENTIFIER = NO;
 				DEVELOPMENT_TEAM = 47543PU92M;
 				GENERATE_INFOPLIST_FILE = YES;
@@ -328,7 +411,7 @@
 					"@executable_path/Frameworks",
 				);
 				MACOSX_DEPLOYMENT_TARGET = 14.0;
-				MARKETING_VERSION = 6.138;
+				MARKETING_VERSION = 6.139;
 				PRODUCT_BUNDLE_IDENTIFIER = com.nickolaspearson.JarvisCompanion;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SUPPORTS_MACCATALYST = YES;
@@ -347,7 +430,7 @@
 				CODE_SIGN_ENTITLEMENTS = JarvisCompanion.entitlements;
 				"CODE_SIGN_ENTITLEMENTS[sdk=macosx*]" = "JarvisCompanion-Mac.entitlements";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 380;
+				CURRENT_PROJECT_VERSION = 381;
 				DERIVE_MACCATALYST_PRODUCT_BUNDLE_IDENTIFIER = NO;
 				DEVELOPMENT_TEAM = 47543PU92M;
 				GENERATE_INFOPLIST_FILE = YES;
@@ -371,7 +454,7 @@
 					"@executable_path/Frameworks",
 				);
 				MACOSX_DEPLOYMENT_TARGET = 14.0;
-				MARKETING_VERSION = 6.138;
+				MARKETING_VERSION = 6.139;
 				PRODUCT_BUNDLE_IDENTIFIER = com.nickolaspearson.JarvisCompanion;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SUPPORTS_MACCATALYST = YES;
@@ -410,6 +493,64 @@
 			};
 			name = Release;
 		};
+		BB0000000000000000000007 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_ENTITLEMENTS = JarvisShare.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 381;
+				DEVELOPMENT_TEAM = 47543PU92M;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "JarvisShare-Info.plist";
+				INFOPLIST_KEY_CFBundleDisplayName = Jarvis;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 6.139;
+				PRODUCT_BUNDLE_IDENTIFIER = com.nickolaspearson.JarvisCompanion.Share;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		BB0000000000000000000008 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_ENTITLEMENTS = JarvisShare.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 381;
+				DEVELOPMENT_TEAM = 47543PU92M;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "JarvisShare-Info.plist";
+				INFOPLIST_KEY_CFBundleDisplayName = Jarvis;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 6.139;
+				PRODUCT_BUNDLE_IDENTIFIER = com.nickolaspearson.JarvisCompanion.Share;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -436,6 +577,15 @@
 			buildConfigurations = (
 				AA0000000000000000000007 /* Debug */,
 				AA0000000000000000000008 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		BB0000000000000000000004 /* Build configuration list for PBXNativeTarget "JarvisShare" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				BB0000000000000000000007 /* Debug */,
+				BB0000000000000000000008 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;

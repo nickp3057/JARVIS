@@ -20,6 +20,16 @@ The app target uses a file-system-synchronized group, so anything you drop into
 `JarvisCompanion/` is picked up automatically — no need to add files to the
 project manually.
 
+**Share extension (`JarvisShare`, "Jarvis" in the share sheet).** Shares
+screenshots or text of a conversation with Donna for help replying. Its own
+synchronized folder `JarvisShare/`, `JarvisShare-Info.plist` and
+`JarvisShare.entitlements`; embedded in the app for iOS only (platform filter,
+so Catalyst builds skip it). It and the app share the App Group
+`group.com.nickolaspearson.JarvisCompanion`: the extension drops items in
+`DonnaShare/` and opens `jarvis://donna-share` (the app's URL scheme, in
+`Info.plist`). Keep its `MARKETING_VERSION` / `CURRENT_PROJECT_VERSION` equal
+to the app's (the commit bump replaces every occurrence).
+
 ## Running on the Mac
 
 The same target builds for Mac Catalyst (`SUPPORTS_MACCATALYST`, macOS 14+,

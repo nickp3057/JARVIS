@@ -169,7 +169,54 @@ def current_session() -> dict[str, Any] | None:
             return None
         msgs = conn.execute("SELECT role, text, at FROM messages WHERE session_id = ? ORDER BY id",
                             (row["id"],)).fetchall()
-    return {"id": row["id"], "started_at": row["started_at"], "messages": [dict(m) for m in msgs]}
+    return {"id": row["id"], "started_at": row["started_at"], "messages": [_for_screen(dict(m)) for m in msgs]}
+
+
+# --- Shared texts ("help me reply") ----------------------------------------------
+# Nick shares a text thread (screenshots, or text pasted/exported) and asks
+# what to say. Screenshots are read once into plain text; the thread is kept
+# on his message inside <shared_texts>, so follow-ups ("shorter", "more
+# casual") still see it and her session note knows what it was about. The
+# images themselves are never stored.
+
+_SHARED = re.compile(r"\A<shared_texts>\n(.*?)\n</shared_texts>\n*", re.S)
+DEFAULT_ASK = "Help me figure out what to say back."
+MAX_IMAGES = 10
+
+
+def _split_shared(text: str) -> tuple[str | None, str]:
+    m = _SHARED.match(text or "")
+    return (m.group(1), text[m.end():]) if m else (None, text)
+
+
+def _for_screen(message: dict[str, Any]) -> dict[str, Any]:
+    """The app shows his words in the bubble and the thread on its own."""
+    shared, rest = _split_shared(message.get("text", ""))
+    if shared is None:
+        return message
+    return {**message, "text": rest, "shared": shared}
+
+
+_READ_SYSTEM = """You transcribe screenshots of a text-message conversation (iMessage, SMS, Instagram, Snapchat and the like) for Nick, the phone's owner. Return only the conversation as plain lines, oldest first, across all screenshots in order, with overlaps removed:
+
+Name: message
+
+Nick's own messages (the right-hand bubbles, usually blue or green) are "Nick". For the other person use the name in the chat header if there is one, otherwise "Them"; in a group chat use each sender's name. Keep wording, emoji and typos exactly. Put a timestamp line like "[Tue 9:41 PM]" where the screenshot shows one. Describe photos, stickers, links and reactions in brackets ([photo], [liked "see you then"]). If the header shows who the chat is with, start with "Chat with <name>". Nothing else: no commentary."""
+
+
+def read_screenshots(images: list[str], *, client: Any) -> str:
+    """Screenshots (base64 JPEG/PNG) -> the conversation as plain text (Haiku)."""
+    blocks: list[dict[str, Any]] = []
+    for data in images[:MAX_IMAGES]:
+        media = "image/png" if data.startswith("iVBOR") else "image/jpeg"
+        blocks.append({"type": "image", "source": {"type": "base64", "media_type": media, "data": data}})
+    blocks.append({"type": "text", "text": f"{len(blocks)} screenshot(s), in order. Transcribe the conversation."})
+    response = _create(client, "low", model=notes_model(), max_tokens=4000, system=_READ_SYSTEM,
+                       messages=[{"role": "user", "content": blocks}])
+    out = _text(list(_get(response, "content", []) or []))
+    if not out:
+        raise RuntimeError("I couldn't read those screenshots.")
+    return out
 
 
 def _session_messages(session_id: int) -> list[dict[str, Any]]:
@@ -318,6 +365,13 @@ Your tools (use them quietly; never mention tools, notes or databases):
 - schedule_checkin when he asks you to check on him or says yes to your offer. When something hard is coming up (a tough conversation, an exam, a rough night) or he's in a low stretch, offer once to check in at a specific time, using the clock in his messages to pick a sensible one.
 - web_search / web_fetch only to find a specific exercise or worksheet on the trusted sites, and only when it adds something.
 
+Helping him reply: sometimes his message starts with <shared_texts>, a text conversation he shared (read from screenshots or pasted). "Nick" is him; everyone else is who he's talking to. He wants help with what to say back. Use what you know about the people and what's going on.
+- First, one or two sentences on what's really going on in the thread (their tone, what they're asking or not saying), only if it helps him decide.
+- Then 2-3 replies he could send, each on its own line in quotes, written the way Nick texts in the thread (his length, punctuation, slang, emoji or none). Make them actually different (e.g. warm / direct / light), not three rewordings. No labels unless the difference isn't obvious.
+- If what he should say depends on something you don't know (what he wants from this), ask that one question instead, or give options for each case.
+- Be honest if he's about to make it worse, or if the right move is a call or saying nothing for now.
+- If he asks for changes ("shorter", "less needy"), just give the new versions.
+
 Safety: you are not a licensed therapist and don't claim to be, but don't hide behind that either. If he mentions wanting to die, hurting himself or someone else, or being in danger, stop and take it seriously: stay with him, ask directly, and give him the 988 Suicide & Crisis Lifeline (call or text 988 in the US) and urge him to reach a real person now. That outranks everything else here."""
 
 
@@ -463,14 +517,24 @@ def close_stale(client: Any = None) -> None:
         end_session(int(row["id"]), client=client)
 
 
-def reply(text: str, *, client: Any = None) -> dict[str, Any]:
-    """One message from Nick; returns Donna's answer and the session id."""
+def reply(text: str, *, shared_text: str = "", images: list[str] | None = None,
+          client: Any = None) -> dict[str, Any]:
+    """One message from Nick; returns Donna's answer and the session id.
+    ``shared_text`` / ``images``: a text thread he wants help answering."""
     text = text.strip()
-    if not text:
+    shared_text = (shared_text or "").strip()
+    images = list(images or [])
+    if len(images) > MAX_IMAGES:
+        raise ValueError(f"Up to {MAX_IMAGES} screenshots at a time.")
+    if not text and not shared_text and not images:
         raise ValueError("Say something first.")
     client = client if client is not None else _client()
     if client is None:
         raise RuntimeError("Donna needs the Anthropic API key on Core.")
+    if shared_text or images:
+        thread = "\n\n".join(part for part in (read_screenshots(images, client=client) if images else "",
+                                                 shared_text) if part)
+        text = f"<shared_texts>\n{thread}\n</shared_texts>\n\n{text or DEFAULT_ASK}"
     close_stale(client)
     session = current_session()
     session_id = session["id"] if session else _start_session()
@@ -520,7 +584,8 @@ def reply(text: str, *, client: Any = None) -> dict[str, Any]:
         messages.append({"role": "user", "content": results})
     answer = answer or "I'm here. Say a little more?"
     _add_message(session_id, "assistant", answer)
-    return {"reply": answer, "session_id": session_id}
+    shared, _ = _split_shared(text)
+    return {"reply": answer, "session_id": session_id, "shared": shared}
 
 
 _NOTES_SYSTEM = """You keep a counsellor's private records. Given her case file and one session's transcript, return two sections exactly:

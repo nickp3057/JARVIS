@@ -131,6 +131,36 @@ class ConversationTests(DonnaTestCase):
 
 
 class RouteTests(DonnaTestCase):
+    def test_help_me_reply_reads_screenshots_once_and_keeps_the_thread(self):
+        client = FakeClient([text("Chat with Sam\nSam: you up?\nNick: yeah"),
+                             text('She wants to talk.\n"yeah what\'s up"\n"always, call?"')])
+        out = donna.reply("", images=["/9j/AAAA", "iVBORw0KGgo"], client=client)
+        read, answer = client.requests
+        self.assertEqual(read["model"], "claude-haiku-5-5")
+        self.assertEqual([b["source"]["media_type"] for b in read["messages"][0]["content"][:2]],
+                         ["image/jpeg", "image/png"])
+        sent = answer["messages"][-1]["content"][0]["text"]
+        self.assertIn("<shared_texts>\nChat with Sam\nSam: you up?", sent)
+        self.assertIn(donna.DEFAULT_ASK, sent)
+        self.assertIn("Chat with Sam", out["shared"])
+        # The app sees his words and the thread apart; images never stored.
+        shown = donna.current_session()["messages"][0]
+        self.assertEqual((shown["text"], shown["shared"].splitlines()[0]), (donna.DEFAULT_ASK, "Chat with Sam"))
+        self.assertNotIn("/9j/", str(donna._session_messages(out["session_id"])))
+        # A follow-up ("shorter") still carries the thread to her.
+        client2 = FakeClient([text('"call?"')])
+        donna.reply("shorter", client=client2)
+        self.assertIn("Sam: you up?", client2.requests[0]["messages"][0]["content"])
+
+    def test_pasted_thread_needs_no_reading(self):
+        client = FakeClient([text('"sounds good"')])
+        donna.reply("what do I say", shared_text="Mom: dinner sunday?", client=client)
+        self.assertEqual(len(client.requests), 1)
+        with self.assertRaises(ValueError):
+            donna.reply("", client=client)
+        with self.assertRaises(ValueError):
+            donna.reply("x", images=["a"] * 11, client=client)
+
     def test_routes(self):
         with patch.dict("os.environ", {"JARVIS_API_TOKEN": "t"}), \
                 patch.object(donna, "_client", return_value=FakeClient([text("Hi Nick.")])):
@@ -138,6 +168,7 @@ class RouteTests(DonnaTestCase):
             h = {"Authorization": "Bearer t"}
             self.assertEqual(c.get("/api/donna").status_code, 401)
             self.assertIsNone(c.get("/api/donna", headers=h).json()["session"])
+            self.assertEqual(c.post("/api/donna/message", headers=h, json={"text": " "}).status_code, 422)
             out = c.post("/api/donna/message", headers=h, json={"text": "hello"}).json()
             self.assertEqual(out["reply"], "Hi Nick.")
             state = c.get("/api/donna", headers=h).json()
