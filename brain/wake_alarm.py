@@ -172,11 +172,21 @@ def normalize_music(music: str) -> str:
     return "search:" + music[:120]
 
 
-def _one_day(when: str, now: datetime) -> str | None:
-    """"today" / "tomorrow" / "YYYY-MM-DD" -> that date (ISO); None otherwise."""
+# Before this hour, "tomorrow" means the morning coming up, not the day after
+# it: at 12:45 AM "change tomorrow's alarm to 7" is the alarm six hours away
+# (Nick, 2026-11-28), the way people talk before they've slept.
+_NIGHT_ENDS_HOUR = 5
+
+
+def _one_day(when: str, now: datetime, hhmm: str | None = None) -> str | None:
+    """"today" / "tomorrow" / "YYYY-MM-DD" -> that date (ISO); None otherwise.
+    In the small hours "tomorrow" is today, unless ``hhmm`` has already gone by
+    today (then it can only mean the real tomorrow)."""
     if when == "today":
         return now.date().isoformat()
     if when == "tomorrow":
+        if now.hour < _NIGHT_ENDS_HOUR and (hhmm is None or _at(now, hhmm) > now):
+            return now.date().isoformat()
         return (now + timedelta(days=1)).date().isoformat()
     if re.fullmatch(r"\d{4}-\d{2}-\d{2}", when):
         datetime.strptime(when, "%Y-%m-%d")  # ValueError if it isn't a real date
@@ -203,7 +213,7 @@ def _set_alarm(*, data: dict[str, Any], hhmm: str, when: str, relative: str | No
                music: str | None, label: str, volume: int | None, now: datetime) -> dict[str, Any]:
     music = None if music is None else normalize_music(music)
     label = (label or "").strip() or (music[7:] if music and music.startswith("search:") else "")
-    day = None if relative is not None else _one_day(when, now)
+    day = None if relative is not None else _one_day(when, now, hhmm)
     if day:
         # Just that one day; the week after, the schedule is as it was.
         data["overrides"][day] = hhmm

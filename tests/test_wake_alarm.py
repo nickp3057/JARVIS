@@ -111,6 +111,29 @@ class WakeAlarmTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             wake_alarm.skip("someday", now=tuesday_night)
 
+    def test_tomorrow_after_midnight_is_the_coming_morning(self) -> None:
+        # Sunday 12:45 AM: "change tomorrow's alarm to 7" is Sunday 7:00, six hours away.
+        late = datetime(2026, 11, 29, 0, 45)
+        wake_alarm.set_alarm("9:00am", "every day")
+        with patch.object(wake_alarm, "datetime", wraps=datetime) as fake:
+            fake.now.return_value = late
+            self.assertIn("Done.", tools.execute_tool("set_wake_up", {"time": "7:00am", "days": "tomorrow"}))
+            self.assertEqual(wake_alarm.next_time(wake_alarm.load(), late), datetime(2026, 11, 29, 7, 0))
+            self.assertIn("Sun Nov 29: 7:00 AM instead", wake_alarm.describe())
+            # Monday still rings at its usual time.
+            self.assertEqual(wake_alarm.next_time(wake_alarm.load(), datetime(2026, 11, 29, 8, 0)),
+                             datetime(2026, 11, 30, 9, 0))
+            # "Skip tomorrow" at 12:45 AM skips the morning coming up, too.
+            wake_alarm.skip("tomorrow", now=late)
+            self.assertEqual(wake_alarm.next_time(wake_alarm.load(), late), datetime(2026, 11, 30, 9, 0))
+        # A time already gone today can only mean the real tomorrow.
+        wake_alarm.set_alarm("12:30am", "tomorrow", now=late)
+        self.assertEqual(wake_alarm.load()["overrides"]["2026-11-30"], "00:30")
+        # In the evening "tomorrow" is still the next day.
+        evening = datetime(2026, 11, 28, 22, 0)
+        wake_alarm.set_alarm("6:45", "tomorrow", now=evening)
+        self.assertEqual(wake_alarm.load()["overrides"]["2026-11-29"], "06:45")
+
     def test_phone_snooze_rings_again_and_im_up_cancels_it(self) -> None:
         now = datetime(2026, 10, 28, 6, 31, 20)
         at = wake_alarm.snooze(now)

@@ -2493,7 +2493,7 @@ _CUSTOM_TOOLS: list[dict[str, Any]] = [
             "type": "object",
             "properties": {
                 "time": {"type": "string", "description": "e.g. 7:00am, 6:45, 19:30, in 3 minutes."},
-                "days": {"type": "string", "description": "Recurring: every day (default for clock times), weekdays, weekends, names like mon,wed,fri. Just one day ('tomorrow at 8:30', 'Friday only'): today, tomorrow or YYYY-MM-DD; that day goes back to normal the week after. once = an extra one-off."},
+                "days": {"type": "string", "description": "Recurring: every day (default for clock times), weekdays, weekends, names like mon,wed,fri. Just one day ('tomorrow at 8:30', 'Friday only'): today, tomorrow or YYYY-MM-DD; that day goes back to normal the week after. Pass Nick's 'tomorrow' through as the word, never a date you worked out: after midnight and before 5 AM it means the morning coming up, and the code knows that. once = an extra one-off."},
                 "music": {"type": "string", "description": "Song/playlist/artist name, Spotify link/URI, or 'resume'. Omit to keep the current music."},
                 "label": {"type": "string", "description": "Short name for the music, e.g. 'Morning Acoustic'."},
                 "volume": {"type": "integer", "minimum": 5, "maximum": 100, "description": "Volume the music plays at (default 30)."},
@@ -2516,7 +2516,7 @@ _CUSTOM_TOOLS: list[dict[str, Any]] = [
         "input_schema": {
             "type": "object",
             "properties": {
-                "day": {"type": "string", "description": "today, tomorrow (default) or YYYY-MM-DD."},
+                "day": {"type": "string", "description": "today, tomorrow (default) or YYYY-MM-DD. Pass 'tomorrow' as the word: before 5 AM it means the morning coming up."},
                 "restore": {"type": "boolean", "description": "Undo a skip or one-day change for that day."},
             },
         },
