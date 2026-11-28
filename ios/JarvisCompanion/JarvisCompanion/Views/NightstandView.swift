@@ -373,7 +373,8 @@ struct NightstandDarkClock: View {
                     if let alarm {
                         Label(alarm, systemImage: "alarm")
                             .font(.system(size: min(30, geo.size.height * 0.045), weight: .semibold, design: .rounded))
-                            .foregroundStyle(Color(white: level * 0.7))
+                            // Same grey as the digits (was 70% of it, too faint to read; Nick, 2026-11-28).
+                            .foregroundStyle(Color(white: level))
                             .monospacedDigit()
                     }
                 }

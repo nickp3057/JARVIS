@@ -327,11 +327,17 @@ struct RoomView: View {
             }
         }
         .task(id: scenePhase) {
-            // The next alarm changes rarely; once a minute is plenty.
+            // The wake-up bubble follows a change made by voice or the phone
+            // within seconds, like a Google Home (Nick, 2026-11-28). /api/wake
+            // is a small file read, so every 10 s costs nothing.
             while scenePhase == .active, !Task.isCancelled {
-                try? await Task.sleep(for: .seconds(60))
+                try? await Task.sleep(for: .seconds(10))
                 await loadWake()
             }
+        }
+        .onChange(of: talking) { _, now in
+            // A reply just finished (maybe "move my alarm to 7"): show it now.
+            if !now { Task { await loadWake() } }
         }
         .onDisappear {
             if holdsPolling {
