@@ -117,7 +117,8 @@ class WakeAlarmTests(unittest.TestCase):
         wake_alarm.set_alarm("9:00am", "every day")
         with patch.object(wake_alarm, "datetime", wraps=datetime) as fake:
             fake.now.return_value = late
-            self.assertIn("Done.", tools.execute_tool("set_wake_up", {"time": "7:00am", "days": "tomorrow"}))
+            reply = tools.execute_tool("set_wake_up", {"time": "7:00am", "days": "tomorrow"})
+            self.assertIn("Next alarm: 7:00 AM this morning.", reply)
             self.assertEqual(wake_alarm.next_time(wake_alarm.load(), late), datetime(2026, 11, 29, 7, 0))
             self.assertIn("Sun Nov 29: 7:00 AM instead", wake_alarm.describe())
             # Monday still rings at its usual time.
@@ -133,6 +134,21 @@ class WakeAlarmTests(unittest.TestCase):
         evening = datetime(2026, 11, 28, 22, 0)
         wake_alarm.set_alarm("6:45", "tomorrow", now=evening)
         self.assertEqual(wake_alarm.load()["overrides"]["2026-11-29"], "06:45")
+
+    def test_next_phrase_and_change_signal(self) -> None:
+        from brain import event_bus
+        topics: list[str] = []
+        event_bus.subscribe_signals("t", topics.append)
+        self.addCleanup(event_bus.unsubscribe_signals, "t")
+        sat_evening = datetime(2026, 11, 28, 22, 0)  # Saturday
+        wake_alarm.set_alarm("7:00am", "sun", now=sat_evening)
+        self.assertEqual(topics, ["wake"])  # every save tells the iPads
+        self.assertEqual(wake_alarm.next_phrase(now=sat_evening), "7:00 AM tomorrow morning")
+        self.assertEqual(wake_alarm.next_phrase(now=datetime(2026, 11, 29, 0, 45)), "7:00 AM this morning")
+        self.assertEqual(wake_alarm.next_phrase(now=datetime(2026, 11, 29, 8, 0)), "7:00 AM on Sunday")
+        wake_alarm.cancel()
+        self.assertEqual(topics[-1], "wake")
+        self.assertEqual(wake_alarm.next_phrase(), "")
 
     def test_phone_snooze_rings_again_and_im_up_cancels_it(self) -> None:
         now = datetime(2026, 10, 28, 6, 31, 20)

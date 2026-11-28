@@ -759,8 +759,11 @@ struct JarvisAPIClient {
 
     /// Answer screens (`GET /api/clients/events?only=cards`, server-sent
     /// events): calls `onCard` for each card JARVIS puts up, including any
-    /// still on screen when the stream connects. Runs until cancelled or dropped.
-    func streamCards(onCard: @escaping @MainActor (AnswerCard) -> Void) async throws {
+    /// still on screen when the stream connects, and `onSignal` with the topic
+    /// of each `event: signal` frame ("wake": the wake-up schedule changed).
+    /// Runs until cancelled or dropped.
+    func streamCards(onCard: @escaping @MainActor (AnswerCard) -> Void,
+                     onSignal: @escaping @MainActor (String) -> Void = { _ in }) async throws {
         var request = request(path: "api/clients/events")
         if let url = request.url, var components = URLComponents(url: url, resolvingAgainstBaseURL: false) {
             components.queryItems = [URLQueryItem(name: "only", value: "cards")]
@@ -771,12 +774,18 @@ struct JarvisAPIClient {
         do {
             let (bytes, response) = try await openStream(for: request)
             _ = try validate(response)
+            struct Signal: Decodable { let topic: String }
+            var event = ""
             for try await line in bytes.lines {
                 try Task.checkCancellation()
-                // With only=cards every data line is a card.
-                guard line.hasPrefix("data: "), let data = line.dropFirst(6).data(using: .utf8),
-                      let card = try? JSONDecoder().decode(AnswerCard.self, from: data) else { continue }
-                await onCard(card)
+                if line.hasPrefix("event: ") { event = String(line.dropFirst(7)); continue }
+                guard line.hasPrefix("data: "), let data = line.dropFirst(6).data(using: .utf8) else { continue }
+                defer { event = "" }
+                if event == "signal" {
+                    if let signal = try? JSONDecoder().decode(Signal.self, from: data) { await onSignal(signal.topic) }
+                } else if let card = try? JSONDecoder().decode(AnswerCard.self, from: data) {
+                    await onCard(card)
+                }
             }
         } catch let error as URLError {
             throw JarvisAPIError.transport(error)

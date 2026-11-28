@@ -13,6 +13,9 @@ final class AnswerCardPresenter: ObservableObject {
     /// The iPad's Room tab is on screen and shows the card inside JARVIS's
     /// reply panel, so the floating overlay stays away (like `VoicePresence`).
     @Published private(set) var inlineHost = false
+    /// Bumped whenever Core says the wake-up schedule changed (by voice, the
+    /// phone, anywhere), so the iPads' alarm bubble re-reads at once.
+    @Published private(set) var wakeVersion = 0
     /// Card ids already shown (a reconnect replays cards still on screen).
     private var seen: Set<String> = []
     private var expiry: Task<Void, Never>?
@@ -44,7 +47,8 @@ final class AnswerCardPresenter: ObservableObject {
     func follow(_ settings: AppSettings) async {
         while !Task.isCancelled {
             guard let client = try? JarvisAPIClient.make(from: settings) else { return }
-            try? await client.streamCards { [weak self] card in self?.receive(card) }
+            try? await client.streamCards(onCard: { [weak self] card in self?.receive(card) },
+                                          onSignal: { [weak self] topic in if topic == "wake" { self?.wakeVersion += 1 } })
             guard !Task.isCancelled else { return }
             try? await Task.sleep(for: .seconds(5))
         }

@@ -326,19 +326,7 @@ struct RoomView: View {
                 try? await Task.sleep(for: .seconds(15))
             }
         }
-        .task(id: scenePhase) {
-            // The wake-up bubble follows a change made by voice or the phone
-            // within seconds, like a Google Home (Nick, 2026-11-28). /api/wake
-            // is a small file read, so every 10 s costs nothing.
-            while scenePhase == .active, !Task.isCancelled {
-                try? await Task.sleep(for: .seconds(10))
-                await loadWake()
-            }
-        }
-        .onChange(of: talking) { _, now in
-            // A reply just finished (maybe "move my alarm to 7"): show it now.
-            if !now { Task { await loadWake() } }
-        }
+        .modifier(WakeRefresh(scenePhase: scenePhase, talking: talking, version: cards.wakeVersion, reload: loadWake))
         .onDisappear {
             if holdsPolling {
                 holdsPolling = false
@@ -1744,6 +1732,29 @@ private struct RoomSettingsView: View {
 
 /// RoomView's movie-mode wake/brightness rules, split out so the main view's
 /// modifier chain stays type-checkable.
+/// Keeps the wake-up bubble in step with Core: Core signals every change on
+/// the card stream (`AnswerCardPresenter.wakeVersion`), so the bubble follows
+/// voice or the phone at once, like a Google Home (Nick, 2026-11-28); it also
+/// re-reads after each reply, and every 30 s in case the stream dropped.
+private struct WakeRefresh: ViewModifier {
+    let scenePhase: ScenePhase
+    let talking: Bool
+    let version: Int
+    let reload: () async -> Void
+
+    func body(content: Content) -> some View {
+        content
+            .task(id: scenePhase) {
+                while scenePhase == .active, !Task.isCancelled {
+                    try? await Task.sleep(for: .seconds(30))
+                    await reload()
+                }
+            }
+            .onChange(of: version) { Task { await reload() } }
+            .onChange(of: talking) { _, now in if !now { Task { await reload() } } }
+    }
+}
+
 private struct MovieModeEffects: ViewModifier {
     let room: RoomView
 

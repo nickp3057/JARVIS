@@ -325,12 +325,43 @@ def unsubscribe_cards(name: str) -> None:
         _card_subscribers.pop(name, None)
 
 
+# --- Signals ------------------------------------------------------------------
+# "Something changed, re-read it": no payload, no history, nothing shown. The
+# companion's card stream carries them as ``event: signal`` frames so a screen
+# can refresh at once instead of waiting for its next poll (topic "wake": the
+# wake-up schedule changed, so the iPads' alarm bubble follows voice changes).
+
+SignalSubscriber = Callable[[str], Any]
+_signal_subscribers: dict[str, SignalSubscriber] = {}
+
+
+def signal(topic: str) -> None:
+    with _lock:
+        subscribers = list(_signal_subscribers.items())
+    for name, callback in subscribers:
+        try:
+            callback(topic)
+        except Exception:  # noqa: BLE001 - one broken screen must not block the others
+            log.exception("Signal subscriber %s failed", name)
+
+
+def subscribe_signals(name: str, callback: SignalSubscriber) -> None:
+    with _lock:
+        _signal_subscribers[name] = callback
+
+
+def unsubscribe_signals(name: str) -> None:
+    with _lock:
+        _signal_subscribers.pop(name, None)
+
+
 def reset_for_tests() -> None:
     global _next_id, _cleared_through, _repeats, _next_card_id
     with _lock:
         _next_card_id = 1
         _cards.clear()
         _card_subscribers.clear()
+        _signal_subscribers.clear()
         _next_id = 1
         _cleared_through = 0
         _repeats = {}

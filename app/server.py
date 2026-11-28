@@ -1935,7 +1935,9 @@ async def client_events(
     Answer cards (``brain/answer_cards.py``) ride the same stream as
     ``event: card`` frames with no ``id:`` line, so they never move a
     client's Last-Event-ID; cards still on screen are replayed on connect.
-    ``?only=cards`` streams just the cards (the companion app)."""
+    ``?only=cards`` streams just the cards (the companion app), plus
+    ``event: signal`` frames (``{"topic": "wake"}``) that tell it to re-read
+    something now (``event_bus.signal``)."""
     await asyncio.to_thread(runtime)  # monitors are what publish alerts
     try:
         start = int(last_event_id) if last_event_id else since
@@ -1963,6 +1965,8 @@ async def client_events(
     if alerts_wanted:
         event_bus.subscribe(name, on_event)
     event_bus.subscribe_cards(name, on_event)
+    if not alerts_wanted:
+        event_bus.subscribe_signals(name, lambda topic: on_event(("signal", topic)))
 
     def frame(alert: event_bus.Alert) -> str:
         # A private alert (money) still moves the id, but only the companion's
@@ -1990,7 +1994,9 @@ async def client_events(
                 except asyncio.TimeoutError:
                     yield ": keep-alive\n\n"
                     continue
-                if isinstance(item, event_bus.Card):
+                if isinstance(item, tuple):
+                    yield f"event: signal\ndata: {json.dumps({'topic': item[1]})}\n\n"
+                elif isinstance(item, event_bus.Card):
                     if item.id > last_card:
                         last_card = item.id
                         _pushed(request, "card")
@@ -2002,6 +2008,7 @@ async def client_events(
         finally:
             event_bus.unsubscribe(name)
             event_bus.unsubscribe_cards(name)
+            event_bus.unsubscribe_signals(name)
 
     return StreamingResponse(events(), media_type="text/event-stream", headers={
         "Cache-Control": "no-cache", "X-Accel-Buffering": "no", "X-Content-Type-Options": "nosniff",

@@ -210,6 +210,20 @@ class CardBusTests(unittest.TestCase):
         self.assertEqual([json.loads(f.split("data: ", 1)[1])["title"] for f in frames], ["On screen", "Live"])
         self.assertEqual([n for n in event_bus._subscribers if n.startswith("sse-")], [])
 
+    def test_cards_only_stream_carries_change_signals(self) -> None:
+        event_bus.publish_card("timers", "On screen", {}, source="t")
+        frames = self._stream("cards", lambda: event_bus.signal("wake"))
+        self.assertEqual(frames[1], 'event: signal\ndata: {"topic": "wake"}\n\n')
+        self.assertEqual(event_bus._signal_subscribers, {})
+
+    def test_alert_stream_gets_no_signals(self) -> None:
+        event_bus.publish("x", "replayed", "m", source="s")
+        def publish() -> None:
+            event_bus.signal("wake")
+            event_bus.publish_card("timers", "Live", {}, source="t")
+        frames = self._stream(None, publish)
+        self.assertTrue(frames[1].startswith("event: card\n"))  # the TV never sees a signal
+
 
 if __name__ == "__main__":
     unittest.main()

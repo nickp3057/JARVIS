@@ -106,11 +106,14 @@ def _save(data: dict[str, Any] | None) -> None:
     with _lock:
         if data is None:
             _FILE.unlink(missing_ok=True)
-            return
-        _FILE.parent.mkdir(parents=True, exist_ok=True)
-        tmp = _FILE.with_suffix(".tmp")
-        tmp.write_text(json.dumps(data, indent=2))
-        tmp.replace(_FILE)
+        else:
+            _FILE.parent.mkdir(parents=True, exist_ok=True)
+            tmp = _FILE.with_suffix(".tmp")
+            tmp.write_text(json.dumps(data, indent=2))
+            tmp.replace(_FILE)
+    # The iPads' wake-up bubble re-reads at once (like a Google Home).
+    from brain import event_bus
+    event_bus.signal("wake")
 
 
 _RELATIVE = re.compile(r"\s*in\s+(\d+)\s*(m|min|mins|minutes?|h|hrs?|hours?)\s*", re.IGNORECASE)
@@ -647,6 +650,25 @@ def describe(data: dict[str, Any] | None = None, now: datetime | None = None) ->
 def _when(at: datetime, now: datetime) -> str:
     days = (at.date() - now.date()).days
     return "Today" if days == 0 else "Tomorrow" if days == 1 else at.strftime("%a")
+
+
+def next_phrase(data: dict[str, Any] | None = None, now: datetime | None = None) -> str:
+    """The next alarm as Nick would say it: "7:00 AM this morning" (before
+    5 AM), "7:00 AM tomorrow morning", "9:00 AM on Saturday"; "" if none."""
+    now = now or datetime.now()
+    at = next_time(data if data is not None else load(), now)
+    if at is None:
+        return ""
+    days = (at.date() - now.date()).days
+    clock = at.strftime("%-I:%M %p")
+    morning = at.hour < 12
+    if days == 0:
+        when = "this morning" if morning and now.hour < _NIGHT_ENDS_HOUR else "today"
+    elif days == 1:
+        when = "tomorrow morning" if morning else "tomorrow"
+    else:
+        when = at.strftime("on %A")
+    return f"{clock} {when}"
 
 
 def public(now: datetime | None = None) -> dict[str, Any] | None:

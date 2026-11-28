@@ -740,7 +740,7 @@ def _tool_watch_price(args: dict[str, Any]) -> str:
 
 
 def _tool_set_wake_up(args: dict[str, Any]) -> str:
-    from brain.wake_alarm import describe, set_alarm
+    from brain.wake_alarm import describe, next_phrase, set_alarm
     music = args.get("music")
     try:
         data = set_alarm(str(args.get("time", "")), args.get("days") or None,
@@ -748,7 +748,9 @@ def _tool_set_wake_up(args: dict[str, Any]) -> str:
                          int(args["volume"]) if args.get("volume") else None)
     except ValueError as exc:
         return f"{exc} No alarm was changed, sir."
-    return "Done. " + describe(data)
+    # Lead with which morning, in words, so "this morning" vs "tomorrow" is never in doubt.
+    phrase = next_phrase(data)
+    return ("Done. Next alarm: " + phrase + ". " if phrase else "Done. ") + describe(data)
 
 
 def _tool_barn_door_protocol(args: dict[str, Any]) -> str:
@@ -1089,8 +1091,11 @@ def _tool_skip_wake_up(args: dict[str, Any]) -> str:
         day = skip(str(args.get("day") or "tomorrow"), restore)
     except ValueError as exc:
         return f"{exc} Nothing changed, sir."
+    from brain.wake_alarm import next_phrase
     name = datetime.strptime(day, "%Y-%m-%d").strftime("%A")
-    return (f"{name} is back to normal, sir. " if restore else f"No alarm {name}, sir. ") + describe()
+    phrase = next_phrase()
+    after = f"Next alarm: {phrase}. " if phrase else ""
+    return (f"{name} is back to normal, sir. " if restore else f"No alarm {name}, sir. ") + after + describe()
 
 
 def _tool_cancel_wake_up(args: dict[str, Any]) -> str:
