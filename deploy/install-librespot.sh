@@ -15,7 +15,7 @@ URL=https://github.com/dtcooper/raspotify/releases/download/0.48.4/raspotify_0.4
 SHA256=7b228feb0623bf0f9b65904961ad3ad9df8e1f4b07a002ab2388e1ee9385eeed
 
 echo "→ Avahi (mDNS) for Spotify Connect discovery"
-sudo apt-get install -y avahi-daemon libavahi-client3 libavahi-common3
+sudo apt-get install -y avahi-daemon libavahi-client3 libavahi-common3 libpulse0  # libpulse: librespot links it (no PulseAudio server needed)
 sudo systemctl enable --now avahi-daemon
 
 work=$(mktemp -d)
