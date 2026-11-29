@@ -615,7 +615,7 @@ struct RoomView: View {
             LazyVGrid(columns: Self.threeColumns, spacing: Self.gap) {
                 sectionTitle("Lights & switches")
                     .frame(maxWidth: .infinity, alignment: .bottomLeading)
-                Color.clear.frame(height: 1)
+                NowPlayingIsland(model: model)  // empty (and invisible) when nothing plays
                 peaceButton
             }
             devicesGrid(height: Self.rowHeight)

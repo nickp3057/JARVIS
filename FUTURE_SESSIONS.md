@@ -135,7 +135,7 @@ Donna already helps answer texts from shared screenshots or pasted text (compani
 
 ### Room music (proof of concept shipped 2026-11-29)
 
-- [ ] Install and try: `deploy/install-librespot.sh` on the Surface, pick "JARVIS Room" in Spotify once, "Hey JARVIS, play Rap God by Eminem". Check desk/iPad sync by ear and `librespot:` lines in jarvis.log.
+- [x] Tried 2026-11-29: installed and signed in, but Spotify refuses librespot's audio keys for Nick's account (`error audio key 0 1`, every track skipped; librespot issue #1649, Spotify-side). `ROOM_MUSIC=0`. Re-try if librespot ships a fix (PR #1763 only retries). Other routes to synced room music: Plex music (Plexamp/Plex API streams Core can decode), or YouTube Music; Spotify itself only plays through official clients.
 - [ ] Next if Nick likes it: duck instead of cut while JARVIS talks; the iPads' Now Playing card; volume from the Spotify app (librespot runs `--volume-ctrl fixed` today); stop the wake word firing on the music itself (needs the XVF3800's echo cancellation fed the music).
 
 ### Media and NAS

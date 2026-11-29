@@ -262,6 +262,9 @@ def current_track_structured() -> dict | None:
             "album": album,
             "album_art_url": album_art,
             "is_playing": playing.get("is_playing", False),
+            "device": (playing.get("device") or {}).get("name", ""),
+            "progress_ms": int(playing.get("progress_ms") or 0),
+            "duration_ms": int(item.get("duration_ms") or 0),
         }
     except Exception:  # noqa: BLE001
         return None

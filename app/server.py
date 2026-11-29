@@ -923,6 +923,22 @@ def plex_show_episodes(show_key: str, _: None = Depends(authorize)) -> dict[str,
     return result
 
 
+@app.get("/api/now-playing")
+def now_playing(_: None = Depends(authorize)) -> dict[str, object]:
+    """Spotify (any device) and Plex on the room TV, for the iPads' island players."""
+    from brain import now_playing as playing
+    return playing.snapshot()
+
+
+@app.post("/api/now-playing/{source}/{action}")
+def now_playing_control(source: str, action: str, _: None = Depends(authorize)) -> dict[str, object]:
+    from brain import now_playing as playing
+    ok, detail = playing.control(source, action)
+    if not ok:
+        raise HTTPException(status_code=400 if detail.startswith("Unknown") else 502, detail=detail)
+    return {"ok": True}
+
+
 @app.get("/api/plex/poster")
 def plex_poster(path: str, width: int = 300, _: None = Depends(authorize)) -> Response:
     """A poster through Core (the Plex token stays here). Cached a day on the device."""

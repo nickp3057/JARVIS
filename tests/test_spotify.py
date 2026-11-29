@@ -65,7 +65,7 @@ class SpotifyTests(unittest.TestCase):
         self.assertEqual(spotify.current_track(), "Back in Black by AC/DC.")
         self.assertEqual(spotify.current_track_structured(), {
             "track": "Back in Black", "artist": "AC/DC", "album": "Back in Black",
-            "album_art_url": "http://art", "is_playing": True})
+            "album_art_url": "http://art", "is_playing": True, "device": "", "progress_ms": 0, "duration_ms": 0})
 
     def test_speakers_and_transfer(self) -> None:
         self.assertEqual(spotify.list_speakers(), "Available Spotify devices: Nick's iPhone, a smartphone; "

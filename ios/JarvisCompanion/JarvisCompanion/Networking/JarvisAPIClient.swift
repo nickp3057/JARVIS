@@ -1363,6 +1363,17 @@ struct JarvisAPIClient {
 
     private struct ShoppingEnvelope: Decodable { let item: ShoppingItem }
 
+    /// Spotify and the room TV's Plex, for the iPad's island player (`GET /api/now-playing`).
+    func nowPlaying() async throws -> NowPlaying {
+        try await getJSON(NowPlaying.self, path: "api/now-playing")
+    }
+
+    /// play, pause, next or previous on `source` ("spotify" or "tv").
+    func nowPlayingControl(source: String, action: String) async throws {
+        struct Ack: Decodable { let ok: Bool }
+        _ = try await sendNoBody(Ack.self, path: "api/now-playing/\(source)/\(action)", method: "POST")
+    }
+
     func shopping() async throws -> ShoppingOverview {
         try await getJSON(ShoppingOverview.self, path: "api/shopping")
     }
