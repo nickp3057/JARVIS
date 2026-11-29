@@ -1096,6 +1096,8 @@ SPOTIFY_CLIENT_ID=...
 SPOTIFY_CLIENT_SECRET=...
 SPOTIFY_REDIRECT_URI=http://127.0.0.1:8888/callback
 SPOTIFY_PREFERRED_DEVICE=JARVIS  # device name substring
+# Set up from the Mac with `.venv/bin/python ops/spotify_login.py` (browser sign-in, then it copies the
+# token and keys to the Surface and restarts). Until 2026-11-29 Core never had Spotify keys.
 
 # Home Assistant (optional)
 HOME_ASSISTANT_URL=http://homeassistant.local:8123
