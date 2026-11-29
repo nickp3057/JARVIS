@@ -8,6 +8,9 @@ jarvis.log*
 jarvis_output.wav
 .env.*
 *.bak
+# Everything JARVIS keeps at runtime: tokens, keys, Gmail, finance, lessons (2026-11-29: a dozen of
+# these were unignored on the Surface, one `git add -A` from being committed).
+memory/
 memory/*.db
 memory/obsidian/
 memory/debug_reports.json

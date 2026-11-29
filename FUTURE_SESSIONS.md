@@ -136,6 +136,7 @@ Donna already helps answer texts from shared screenshots or pasted text (compani
 ### Room music (proof of concept shipped 2026-11-29)
 
 - [x] Tried 2026-11-29: installed and signed in, but Spotify refuses librespot's audio keys for Nick's account (`error audio key 0 1`, every track skipped; librespot issue #1649, Spotify-side). `ROOM_MUSIC=0`. Re-try if librespot ships a fix (PR #1763 only retries). Other routes to synced room music: Plex music (Plexamp/Plex API streams Core can decode), or YouTube Music; Spotify itself only plays through official clients.
+- [ ] **Synced room Spotify, take two (Nick wants it, 2026-11-29):** run Spotify's *official* Linux client on the Surface (it decrypts legitimately, unlike librespot), in a headless desktop session (Xvfb or a minimal session) with PipeWire; capture its output from a null sink's monitor (`parec`/`pw-record`, 44.1 kHz) and feed it to `speech/room_music.py`'s reader in place of librespot's pipe, so it plays through `satellites.play_everywhere` (desk + iPads in sync). Control it through the Web API as the device "JARVIS" (Spotify Connect). Check: CPU on the i7 with Whisper running, autostart on boot, and that the Spotify client stays logged in.
 - [ ] Next if Nick likes it: duck instead of cut while JARVIS talks; the iPads' Now Playing card; volume from the Spotify app (librespot runs `--volume-ctrl fixed` today); stop the wake word firing on the music itself (needs the XVF3800's echo cancellation fed the music).
 
 ### Media and NAS
