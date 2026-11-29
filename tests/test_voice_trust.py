@@ -82,7 +82,7 @@ class AgentTests(unittest.TestCase):
     def test_guest_turn_context_says_so(self) -> None:
         self.assertEqual(voice_trust.context_note(), "")
         with voice_trust.speaking(GUEST):
-            self.assertIn("NOT recognised as Nick", voice_trust.context_note())
+            self.assertIn("didn't confirm this voice", voice_trust.context_note())
 
     def test_voiceprint_match_tells_the_model_it_is_nick(self) -> None:
         # Regression 2026-11-06: "who's talking?" got a stale enrolment answer

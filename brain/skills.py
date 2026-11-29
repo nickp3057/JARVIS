@@ -44,7 +44,7 @@ ALLOWED_TOOLS = frozenset({
     "barn_door_protocol", "light_sync", "announce_in_room", "show_screen",
     # music and TV
     "play_music", "pause_music", "resume_music", "skip_track", "previous_track", "current_track",
-    "set_volume", "transfer_playback", "play_on_tv", "tv_power",
+    "set_volume", "transfer_playback", "play_on_tv", "tv_power", "tv_input",
     # time, plans, notes
     "set_timer", "list_timers", "add_reminder", "list_reminders", "todays_agenda", "next_event",
     "get_time", "get_weather", "morning_briefing", "study_brief_preview", "capture_note",

@@ -941,6 +941,11 @@ def _tool_tv_power(args: dict[str, Any]) -> str:
     return tv_remote.power(str(args.get("state", "on")).lower() != "off")[1]
 
 
+def _tool_tv_input(args: dict[str, Any]) -> str:
+    from integrations import tv_remote
+    return tv_remote.switch_input(str(args.get("input") or ""))[1]
+
+
 def _tool_play_on_tv(args: dict[str, Any]) -> str:
     from integrations import plex, tv_remote
     title = str(args.get("title") or "").strip()
@@ -2633,6 +2638,20 @@ _CUSTOM_TOOLS: list[dict[str, Any]] = [
         },
     },
     {
+        "name": "tv_input",
+        "description": (
+            "Switch the TV in Nick's room to an HDMI input: HDMI 1 is the PlayStation (PS5), "
+            "HDMI 2 the Nintendo Switch, HDMI 3 the Wii U. Use for 'HDMI 1', 'go to HDMI two', "
+            "'PlayStation', 'switch to the Switch'. Wakes the TV if it's off. To get back to the "
+            "TV's own apps, use play_on_tv or open an app instead."
+        ),
+        "input_schema": {
+            "type": "object",
+            "properties": {"input": {"type": "string", "description": "A number (1-3) or a device name"}},
+            "required": ["input"],
+        },
+    },
+    {
         "name": "play_on_tv",
         "description": (
             "Play a show or movie from Plex on the TV in Nick's room, continuing where he left "
@@ -3554,6 +3573,7 @@ _DISPATCH: dict[str, Callable[[dict[str, Any]], str]] = {
     "place_trade": _tool_place_trade,
     "record_holding": _tool_record_holding,
     "tv_power": _tool_tv_power,
+    "tv_input": _tool_tv_input,
     "play_on_tv": _tool_play_on_tv,
     "kill_camera": _tool_kill_camera,
     "barn_door_protocol": _tool_barn_door_protocol,

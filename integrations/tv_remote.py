@@ -15,6 +15,7 @@ remote, and falls back to Home Assistant when that can't get through.
 from __future__ import annotations
 
 import os
+import re
 
 from integrations import home_assistant, tv_direct
 from jarvis_logger import get_logger
@@ -47,6 +48,45 @@ def input_link(port: int) -> str | None:
     if not 1 <= port <= len(inputs):
         return None
     return "content://android.media.tv/passthrough/" + quote(inputs[port - 1], safe="")
+
+
+def hdmi_names() -> list[str]:
+    """What's plugged into HDMI 1, 2, 3... (``TV_HDMI_NAMES``)."""
+    return [n.strip() for n in os.getenv("TV_HDMI_NAMES", "PlayStation,Switch,Wii U").split(",")]
+
+
+_NUMBER_WORDS = {"one": 1, "two": 2, "three": 3, "four": 4, "won": 1, "to": 2, "too": 2}
+_INPUT_ALIASES = {"ps5": "playstation", "ps 5": "playstation", "ps": "playstation", "play station": "playstation",
+                  "nintendo switch": "switch", "nintendo": "switch", "wiiu": "wii u", "wii": "wii u"}
+
+
+def resolve_input(target: str) -> int | None:
+    """``target`` ("2", "hdmi one", "PlayStation", "the Switch") as an HDMI port, or None."""
+    text = re.sub(r"[^\w\s]", " ", str(target or "").lower())
+    text = re.sub(r"\b(the|my|input|port)\b", " ", text)
+    text = re.sub(r"\s+", " ", text).strip()
+    digits = re.fullmatch(r"(?:hdmi\s*)?(\d|one|two|three|four|won|to|too)", text)
+    if digits:
+        word = digits.group(1)
+        return int(word) if word.isdigit() else _NUMBER_WORDS[word]
+    text = _INPUT_ALIASES.get(text, text)
+    for port, name in enumerate(hdmi_names(), start=1):
+        plain = re.sub(r"[^\w\s]", " ", name.lower()).strip()
+        if text in (plain, _INPUT_ALIASES.get(plain, plain)):
+            return port
+    return None
+
+
+def switch_input(target: str) -> tuple[bool, str]:
+    """Switch the room TV to an HDMI input by number or by what's on it."""
+    port = resolve_input(target)
+    names = hdmi_names()
+    if port is None or input_link(port) is None:
+        listed = ", ".join(f"HDMI {i} ({n})" for i, n in enumerate(names, start=1))
+        return False, f"I don't know an input called {target!r}. The TV has {listed}."
+    ok, detail = _launch(input_link(port))
+    label = f"HDMI {port}" + (f" ({names[port - 1]})" if port <= len(names) and names[port - 1] else "")
+    return (True, f"TV on {label}, sir.") if ok else (False, f"The TV didn't switch to {label}: {detail}")
 # Companion quick-launch button -> Android TV package (remote.turn_on activity).
 APPS = {
     "app_plex": "com.plexapp.android",

@@ -768,7 +768,10 @@ class JarvisAgent:
                 "\n\n# Spoken reply\n"
                 "This turn came through voice input and your reply is played on a speaker. "
                 "Answer in one short sentence (two at most), no lists or markdown. If you only "
-                "carried out a home action and it worked, reply exactly \"Done.\""
+                "carried out a home action and it worked, reply exactly \"Done.\" Every word you "
+                "write is spoken, including text before a tool call: never write your reasoning "
+                "or plan (\"Nick wants...\", \"The tool takes...\", \"Standing order says...\"), "
+                "never refer to Nick in the third person, and call tools without announcing them."
             )
         from brain import voice_trust
         dynamic += voice_trust.context_note()

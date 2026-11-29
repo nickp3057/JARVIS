@@ -91,14 +91,20 @@ def desk_mic_on() -> bool:
 
 
 def _tv_playing() -> bool:
-    """The Movie scene is on, or the room TV reports a film playing."""
+    """The Movie scene is on, the room TV reports a film playing, or the TV
+    is simply on (YouTube, Netflix and the consoles never report playback,
+    and their dialogue woke him as "Beep." and "completely different
+    languages for", 2026-11-24/27)."""
     try:
         from app import status_hub
         if status_hub.home_scenes().get("current") == "scene.movie":
             return True
         from brain import light_sync
         playback = light_sync.controller.clock.current()
-        return bool(playback and playback.moving)
+        if playback and playback.moving:
+            return True
+        from brain import wake_alarm
+        return wake_alarm.tv_is_on()
     except Exception:  # noqa: BLE001 - unknown: treat it as not playing
         return False
 
@@ -596,7 +602,7 @@ class RoomVoice:
                 done.set()
 
         threading.Thread(target=run, name="room-voice-speak", daemon=True).start()
-        self.detector.reset()
+        self._reset_detectors()  # the satellites' too, not only the desk's
         stream.drain()
         while not done.is_set() and not self.stop.is_set():
             if self._hushed.is_set():  # synthesis may finish after the tap's stop: keep it quiet
@@ -615,9 +621,17 @@ class RoomVoice:
         return False
 
     def _heard_barge_in(self, frame: np.ndarray) -> bool:
-        """The wake word on this exchange's mic while JARVIS talks."""
+        """The wake word on this exchange's mic while JARVIS talks.
+
+        Not on an iPad satellite unless ``VOICE_SATELLITE_BARGE_IN=1``: its mic
+        has no echo cancellation and sits next to its own speaker, so JARVIS's
+        voice set the wake word off within a second of him starting to talk
+        (6 of 20 spoken replies on the bed iPad, 2026-11-23..28), cutting him
+        off mid-answer and ending the exchange. A tap on the iPad still hushes him."""
         source = self._source
         if source is not None and source.connected:
+            if os.getenv("VOICE_SATELLITE_BARGE_IN", "0").strip().lower() not in ("1", "on", "true", "yes"):
+                return False
             return self._sat_heard_wake(source, frame) is not None
         return self._heard_wake(frame)
 

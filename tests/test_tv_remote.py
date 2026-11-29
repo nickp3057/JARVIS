@@ -112,3 +112,46 @@ class PlayOnTvTests(unittest.TestCase):
         # JARVIS TV opens the show's page (its Watch plays that next-up
         # episode); HA's plex:// link was ignored while Plex was open.
         play.assert_called_once_with("66", "show", "Suits")
+
+
+class TvInputTests(unittest.TestCase):
+    """'HDMI 1', 'PlayStation', 'switch to the Switch' by voice or the tool (2026-11-29)."""
+
+    def setUp(self) -> None:
+        env = patch.dict(os.environ, {"TV_HDMI_NAMES": "PlayStation,Switch,Wii U"})
+        env.start()
+        self.addCleanup(env.stop)
+        launch = patch.object(tv_remote, "_launch", return_value=(True, "ok"))
+        self.launch = launch.start()
+        self.addCleanup(launch.stop)
+
+    def test_resolves_numbers_words_and_devices(self) -> None:
+        cases = {"1": 1, "HDMI 1": 1, "hdmi one": 1, "HDMI two": 2, "hdmi3": 3, "PlayStation": 1,
+                 "PS5": 1, "the Switch": 2, "Nintendo Switch": 2, "Wii U": 3}
+        for said, port in cases.items():
+            self.assertEqual(tv_remote.resolve_input(said), port, said)
+        self.assertIsNone(tv_remote.resolve_input("Xbox"))
+        self.assertFalse(tv_remote.switch_input("HDMI 9")[0])
+
+    def test_switch_opens_the_passthrough_link(self) -> None:
+        ok, said = tv_remote.switch_input("PlayStation")
+        self.assertTrue(ok)
+        self.assertIn("HDMI 1", said)
+        self.assertEqual(self.launch.call_args.args[0], tv_remote.input_link(1))
+
+    def test_unknown_input_lists_the_real_ones(self) -> None:
+        ok, said = tv_remote.switch_input("Xbox")
+        self.assertFalse(ok)
+        self.assertIn("HDMI 2 (Switch)", said)
+        self.launch.assert_not_called()
+
+    def test_tool_and_voice_quick_command(self) -> None:
+        from speech import quick_commands
+        self.assertIn("HDMI 2", tools.execute_tool("tv_input", {"input": "switch"}))
+        for said, port in (("Hey, Jarvis. Switch TV to HDMI 1.", 1), ("Hey, Jarvis. Go to HDMI one", 1),
+                           ("Hey, Jarvis. PlayStation.", 1), ("switch to the switch", 2), ("Wii U", 3)):
+            self.launch.reset_mock()
+            result = quick_commands.run(said)
+            self.assertIsNotNone(result, said)
+            self.assertTrue(result.ok)
+            self.assertEqual(self.launch.call_args.args[0], tv_remote.input_link(port), said)

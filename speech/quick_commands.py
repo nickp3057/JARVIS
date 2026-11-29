@@ -25,6 +25,11 @@ _ON_OFF = (re.compile(rf"^{_VERB}(?P<action>on|off)\s+(?P<target>.+)$"),
 _LEVEL = re.compile(r"^(?:set|dim|turn|put|make)?\s*(.+?)\s+(?:to|at)\s+(\d{1,3})\s*(?:%|percent)?$")
 # Nick's room TV (its own remote protocol, integrations/tv_remote.py), not an allowlisted entity.
 _TV = re.compile(r"^(?:tv|telly|television)$")
+# "HDMI 1", "go to HDMI one", "switch tv to hdmi 2", "PlayStation", "switch to the Switch".
+_INPUT = re.compile(r"^(?:(?:switch|change|go|put|set|turn)\s+(?:tv\s+|it\s+)?(?:over\s+)?(?:to|on)\s+)?"
+                    r"(?:input\s+)?(?P<target>hdmi\s*(?:\d|one|two|three|won|to|too)|playstation|play station|"
+                    r"ps\s?5|nintendo switch|wii u)(?:\s+input)?$")
+_INPUT_SWITCH = re.compile(r"^(?:switch|change|go|put|set|turn)\s+(?:tv\s+)?(?:over\s+)?(?:to|on)\s+switch$")
 # Any of these means "lock the room camera off now" (said to the room voice).
 _KILL_CAMERA = re.compile(r"\b(?:kill|stop|disable|shut (?:off|down)|turn off)\b.*\bcamera\b|\bcamera\b.*\boff\b")
 # "start light sync", "light sync off", "stop the light sync" (brain/light_sync.py).
@@ -94,6 +99,13 @@ def run(text: str) -> QuickResult | None:
             return QuickResult(True, "light sync on") if ok else None
         light_sync.controller.stop()
         return QuickResult(True, "light sync off")
+
+    tv_input = _INPUT.match(text)
+    if tv_input or _INPUT_SWITCH.match(text):
+        from integrations import tv_remote
+        target = tv_input["target"] if tv_input else "switch"
+        ok, detail = tv_remote.switch_input(target)
+        return QuickResult(ok, f"tv input {target}", "" if ok else detail)
 
     scenes = status_hub.home_scenes().get("scenes", [])
     scene = _match_scene(text, scenes)
