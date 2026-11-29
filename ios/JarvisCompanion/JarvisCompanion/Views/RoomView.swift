@@ -615,7 +615,7 @@ struct RoomView: View {
             LazyVGrid(columns: Self.threeColumns, spacing: Self.gap) {
                 sectionTitle("Lights & switches")
                     .frame(maxWidth: .infinity, alignment: .bottomLeading)
-                NowPlayingIsland(model: model)  // empty (and invisible) when nothing plays
+                Color.clear.frame(height: 1)
                 peaceButton
             }
             devicesGrid(height: Self.rowHeight)
@@ -629,6 +629,8 @@ struct RoomView: View {
             scenesGrid(height: Self.rowHeight)
             // Only while something's happening (the TV playing, the Movie scene on).
             RoomIsland(model: model).padding(.top, 14)
+            // Spotify (and TV shows) in the same spot and style (Nick, 2026-11-29).
+            NowPlayingIsland(model: model)
             Spacer(minLength: 0)
             bottomButtons
         }

@@ -19,7 +19,7 @@ struct NowPlayingIsland: View {
     /// Play/pause pressed: show the new state until Core reports it.
     @State private var expectPlaying: [String: Bool] = [:]
 
-    static let height: CGFloat = 72
+    static let height: CGFloat = 76
 
     private var items: [NowPlayingItem] {
         let filmShowing = model.lightSync.value?.film.map { !$0.title.isEmpty } ?? false
@@ -48,7 +48,7 @@ struct NowPlayingIsland: View {
                 }
             }
         }
-        .frame(maxWidth: .infinity, minHeight: Self.height, maxHeight: Self.height)
+        .frame(maxWidth: .infinity)
         .animation(.spring(duration: 0.4), value: items.map(\.id))
         .sensoryFeedback(.impact(weight: .light), trigger: tick)
         .task(id: scenePhase) {
