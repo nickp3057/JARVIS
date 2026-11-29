@@ -29,6 +29,14 @@ _TV = re.compile(r"^(?:tv|telly|television)$")
 _INPUT = re.compile(r"^(?:(?:switch|change|go|put|set|turn)\s+(?:tv\s+|it\s+)?(?:over\s+)?(?:to|on)\s+)?"
                     r"(?:input\s+)?(?P<target>hdmi\s*(?:\d|one|two|three|won|to|too)|playstation|play station|"
                     r"ps\s?5|nintendo switch|wii u)(?:\s+input)?$")
+# "everything but fan off", "turn off everything except the fan and lamp".
+_EXCEPT = r"(?:except(?: for)?|but|besides|other than|apart from)"
+_ALL_BUT = (re.compile(rf"^(?:turn|switch|shut)\s+off\s+(?:everything|all)\s+{_EXCEPT}\s+(?P<keep>.+)$"),
+            re.compile(rf"^(?:turn\s+|switch\s+)?(?:everything|all)\s+off\s+{_EXCEPT}\s+(?P<keep>.+)$"),
+            re.compile(rf"^(?:turn\s+|switch\s+)?(?:everything|all)\s+{_EXCEPT}\s+(?P<keep>.+?)\s+off$"))
+# What speech-to-text makes of the Scentsy plug, renamed Candle Warmer (2026-11-29).
+_ALIASES = ((re.compile(r"\b(?:scentsy|sensi|sensei|scent ?c|scent sea|cent sea)(?: plug| socket(?: 1)?)?\b"),
+             "candle warmer"),)
 _INPUT_SWITCH = re.compile(r"^(?:switch|change|go|put|set|turn)\s+(?:tv\s+)?(?:over\s+)?(?:to|on)\s+switch$")
 # Any of these means "lock the room camera off now" (said to the room voice).
 _KILL_CAMERA = re.compile(r"\b(?:kill|stop|disable|shut (?:off|down)|turn off)\b.*\bcamera\b|\bcamera\b.*\boff\b")
@@ -88,6 +96,8 @@ def run(text: str) -> QuickResult | None:
     command = _BEFORE_WAKE.sub("", text or "")
     # "Good night, Jarvis": nothing after the name, so the whole thing is the command.
     text = normalize(command if normalize(command) else text)
+    for pattern, name in _ALIASES:
+        text = pattern.sub(name, text)
     if not text or len(text.split()) > 8:
         return None
     sync = _LIGHT_SYNC.match(text)
@@ -106,6 +116,10 @@ def run(text: str) -> QuickResult | None:
         target = tv_input["target"] if tv_input else "switch"
         ok, detail = tv_remote.switch_input(target)
         return QuickResult(ok, f"tv input {target}", "" if ok else detail)
+
+    all_but = next((m for m in (p.match(text) for p in _ALL_BUT) if m), None)
+    if all_but:
+        return _all_off_except(all_but["keep"])
 
     scenes = status_hub.home_scenes().get("scenes", [])
     scene = _match_scene(text, scenes)
@@ -148,3 +162,26 @@ def run(text: str) -> QuickResult | None:
             return QuickResult(not result.get("error"), f"{entity['entity_id']} {action}",
                                result.get("error", ""))
     return None
+
+
+def _all_off_except(keep_text: str) -> QuickResult | None:
+    """Every allowlisted light, fan and plug that's on goes off, except the
+    ones named ("fan", "fan and lamp"). None if a name doesn't match, so the
+    conversation sorts it out rather than switching off the wrong thing."""
+    entities = status_hub.home_entities().get("entities", [])
+    keep = []
+    for name in re.split(r"\s*(?:,|\band\b|\bor\b)\s*", keep_text):
+        if not name.strip():
+            continue
+        entity = _match_entity(name.strip(), entities)
+        if entity is None:
+            return None
+        keep.append(entity["entity_id"])
+    errors = []
+    for entity in entities:
+        if entity["entity_id"] in keep or entity["state"] != "on":
+            continue
+        result = status_hub.home_control(entity["entity_id"], "off", settle=False)
+        if result.get("error"):
+            errors.append(f"{entity['friendly_name']}: {result['error']}")
+    return QuickResult(not errors, "all off except " + ",".join(keep), "; ".join(errors))

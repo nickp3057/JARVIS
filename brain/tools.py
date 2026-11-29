@@ -366,19 +366,47 @@ def _tool_list_timers(_: dict[str, Any]) -> str:
     return list_timers()
 
 
+def _room_music_device(where: str = "") -> str | None:
+    """The room speakers' Spotify device when this play is meant for them:
+    asked for ("room", "all the speakers"), or said to the room voice and
+    not aimed elsewhere. None to keep the usual device choice."""
+    from brain import voice_trust
+    from speech import room_music
+    if not room_music.running():
+        return None
+    where = (where or "").strip().lower()
+    if where in ("room", "speakers", "all"):
+        return room_music.device_name()
+    if not where and voice_trust._current.get() is not None:  # noqa: SLF001 - a room/client voice turn
+        return room_music.device_name()
+    return None
+
+
+def _music_command() -> None:
+    from speech import room_music
+    room_music.note_music_command()
+
+
 def _tool_play_music(args: dict[str, Any]) -> str:
+    _music_command()
+    device = _room_music_device(str(args.get("where") or ""))
+    if device:
+        return spotify.play_music(args.get("query", ""), device=device)
     return spotify.play_music(args.get("query", ""))
 
 
 def _tool_pause_music(_: dict[str, Any]) -> str:
+    _music_command()
     return spotify.pause_music()
 
 
 def _tool_resume_music(_: dict[str, Any]) -> str:
+    _music_command()
     return spotify.resume_music()
 
 
 def _tool_skip_track(_: dict[str, Any]) -> str:
+    _music_command()
     return spotify.skip_track()
 
 
@@ -1994,11 +2022,17 @@ _CUSTOM_TOOLS: list[dict[str, Any]] = [
             "artist, album, genre, or vibe (e.g. 'Bohemian Rhapsody', 'play "
             "some jazz', 'lofi study music'). Plays on the preferred Spotify "
             "device if configured, else the active device, else the first "
-            "available. Use for any 'play' request."
+            "available. Use for any 'play' request. Said to the room voice, it plays on the "
+            "room speakers (desk + iPads, in sync) when they're running."
         ),
         "input_schema": {
             "type": "object",
-            "properties": {"query": {"type": "string", "description": "What to play."}},
+            "properties": {
+                "query": {"type": "string", "description": "What to play."},
+                "where": {"type": "string", "enum": ["room", "default"],
+                          "description": "room = the room speakers, all in sync ('on all the speakers'). "
+                                         "default = the usual Spotify device. Omit to decide by where he asked."},
+            },
             "required": ["query"],
         },
     },
@@ -2500,7 +2534,12 @@ _CUSTOM_TOOLS: list[dict[str, Any]] = [
             "(\"in 3 minutes\", which makes a one-off). music is what to play: a Spotify "
             "link/URI, or just the name (\"Back in Black AC/DC\", \"my Morning Acoustic "
             "playlist\") and Spotify on the TV searches for it; \"resume\" resumes whatever "
-            "Spotify last played; leave it out to keep the current music. Don't ask for a link."
+            "Spotify last played; leave it out to keep the current music. Don't ask for a link. "
+            "Nick's words pick the kind (his rule, 2026-11-29): SET an alarm with no day (\"set an "
+            "alarm for 7:05\", \"wake me at 6\") = an extra one-off, days='once', the schedule "
+            "untouched. CHANGE/MOVE his alarm with no day (\"change my alarm to 7:05\") = the "
+            "weekly schedule, every day. Any named day (\"tomorrow\", \"this morning\", "
+            "\"Friday\") = that day only. Don't ask which; do it."
         ),
         "input_schema": {
             "type": "object",

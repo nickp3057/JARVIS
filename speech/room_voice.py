@@ -250,8 +250,11 @@ class RoomVoice:
                 self._sound("listen")
                 audio = self._capture(self._in(), None, start_timeout=_seconds("VOICE_START_TIMEOUT_S", 4.0))
             elif need_wake:
+                from speech import room_music
+                room_music.voice_done()  # music "Hey JARVIS" paused comes back
                 if not self._wait_for_wake(stream):
                     return
+                room_music.pause_for_voice()
                 self._hushed.clear()  # a tap while idle mustn't cut off the next "Hey JARVIS"
                 self._warm_connections()  # handshakes happen while Nick is still talking
                 # Enrolling from the iPad: no wake word, so no preroll to fall back on
@@ -594,6 +597,12 @@ class RoomVoice:
         return self._play(lambda interrupt: self._voice_out(text, cache, interrupt))
 
     def _play(self, say) -> bool:  # noqa: ANN001
+        """``_play_now`` with the room music (``speech/room_music.py``) out of the way."""
+        from speech import room_music
+        with room_music.hold():
+            return self._play_now(say)
+
+    def _play_now(self, say) -> bool:  # noqa: ANN001
         """Run ``say(interrupt_event)`` while listening for a barge-in; True if
         Nick cut in with the wake word. The event is set by a barge-in or a
         hush, so a reply spoken a sentence at a time stops between sentences
@@ -996,7 +1005,9 @@ class RoomVoice:
         voice_presence.update("speaking", reply=text)
         room_volume.prepare()
         self.last_reply = text
-        self._voice_out(text, True, self._hushed)  # routine lines repeat: instant from the second time
+        from speech import room_music
+        with room_music.hold():
+            self._voice_out(text, True, self._hushed)  # routine lines repeat: instant from the second time
         self._spoke = True
 
     def _listen_for_answer(self) -> str | None:
@@ -1084,12 +1095,16 @@ def start(runtime) -> RoomVoice | None:  # noqa: ANN001
         return _voice
     _voice = RoomVoice(runtime)
     threading.Thread(target=_voice.run_forever, name="room-voice", daemon=True).start()
+    from speech import room_music
+    room_music.start()  # Spotify on every room speaker, when ROOM_MUSIC=1 and librespot is installed
     from brain import event_bus
     event_bus.subscribe("room", _on_alert)
     return _voice
 
 
 def stop() -> None:
+    from speech import room_music
+    room_music.stop()
     if _voice is not None:
         _voice.stop.set()
 

@@ -169,14 +169,21 @@ def is_available() -> bool:
     return _get_client() is not None
 
 
-def play_music(query: str) -> str:
-    """Search Spotify for ``query`` (a track, else a playlist) and play it."""
+def play_music(query: str, device: str | None = None) -> str:
+    """Search Spotify for ``query`` (a track, else a playlist) and play it,
+    on the device named ``device`` when given (the room speakers)."""
     query = (query or "").strip()
 
     def play(sp: Any) -> str:
         if not query:
             return "I need something to play, sir."
-        target = _pick_target_device(sp)
+        if device:
+            target = _match_device(_list_devices_raw(sp), device)
+            if target is None:
+                return (f"The room speakers ({device}) aren't signed in to Spotify yet, sir. Open Spotify on "
+                        f"your phone, tap the devices icon and pick {device} once.")
+        else:
+            target = _pick_target_device(sp)
         if target is None:
             return _no_device_message()
         device_id, device_name = target.get("id"), target.get("name", "your device")

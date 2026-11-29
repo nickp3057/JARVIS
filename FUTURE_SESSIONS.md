@@ -94,7 +94,7 @@ Review checklist when home:
 - [ ] **Better room mic**: a far-field array (ReSpeaker XVF3800 or similar) beats the CMTECK for across-the-room speech and voice ID.
 - [ ] **ReSpeaker XVF3800 (Nick buying it, 2026-11-29).** When it arrives: plug into the Surface (USB-A; it can replace the CMTECK on the splitter), set `MIC_DEVICE` to its ALSA name, use its processed (AEC/beamformed) channel, and feed it the speaker reference if Core plays through the XVF's 3.5 mm out (that's what lets it cancel JARVIS's own voice and the TV). Then re-enrol voice ID on it (item above).
 - [ ] **iPad satellites: echo cancellation** (`SatelliteVoice.swift` uses `.playAndRecord` / `.default`, no voice processing). Turning on `inputNode.setVoiceProcessingEnabled(true)` would let barge-in work on the iPads again (Core disables it there since 2026-11-29, `VOICE_SATELLITE_BARGE_IN`) and cut the TV/self wakes; check it doesn't hurt wake-word scores first.
-- [ ] **Voice ID misses Nick constantly** (2026-11-23..29: 34 guest vs 21 Nick verdicts, real Nick often 0.36-0.52, TV/others 0.06-0.26). The guest note no longer causes refusals (2026-11-29); still worth trying `VOICE_ID_THRESHOLD=0.45` until the re-enrol.
+- [ ] **Voice ID misses Nick constantly** (2026-11-23..29: 34 guest vs 21 Nick verdicts, real Nick often 0.36-0.52, TV/others 0.06-0.26). The guest note no longer causes refusals (2026-11-29); `VOICE_ID_THRESHOLD=0.45` set on the Surface 2026-11-29 until the re-enrol (raise it back after).
 - [ ] **Always listening, and he knows when Nick is talking to him** (asked 2026-11-06): addressee detection on the follow-up transcript (cheap classifier or Haiku: "is this said to JARVIS?"), and close the follow-up window when more than one voice is heard.
 - [ ] The goodnight alarm *answer* isn't voice-checked (whoever answers right after Nick's goodnight); a guest's goodnight already skips the question (2026-11-14).
 - [ ] Guest refusals without a model call ("Sorry, only Nick can do that") when a guest's command maps to a locked tool; a "who am I talking to?" line in the iPad's voice overlay; maybe per-person profiles later.
@@ -132,6 +132,11 @@ Donna already helps answer texts from shared screenshots or pasted text (compani
 ### Chores (asked 2026-11-20, backburner, nothing built)
 
 - [ ] **Link the chore tracker on nickolaspearson.com to JARVIS.** Nick: "I want my chores from the Nickolaspearson.com chore tracker to be linked to my jarvis app so i can just lowkey like you know say i did it on the app so i don't have to open up the website everytime. And i can have jarvis mark them off for me as well." So: read the tracker's chores (whose turn, what's due) into the companion (a Chores card, check-off button) and give JARVIS tools (`list_chores`, `complete_chore`) so "I did the dishes" marks it off. **Ask Nick first:** how the site stores chores (its own backend/DB? Google Sheet? Firebase?) and whether it has an API or login JARVIS can use; who else uses it (household members, so marking off must be his own chores only unless he says otherwise). Pattern to follow: `brain/maintenance.py` (Core-owned list + companion card) but with the website as the source of truth.
+
+### Room music (proof of concept shipped 2026-11-29)
+
+- [ ] Install and try: `deploy/install-librespot.sh` on the Surface, pick "JARVIS Room" in Spotify once, "Hey JARVIS, play Rap God by Eminem". Check desk/iPad sync by ear and `librespot:` lines in jarvis.log.
+- [ ] Next if Nick likes it: duck instead of cut while JARVIS talks; the iPads' Now Playing card; volume from the Spotify app (librespot runs `--volume-ctrl fixed` today); stop the wake word firing on the music itself (needs the XVF3800's echo cancellation fed the music).
 
 ### Media and NAS
 

@@ -484,7 +484,8 @@ _SYNONYM_GROUPS: dict[str, tuple[str, ...]] = {
     "desk": ("desk",),
     "bedroom": ("bedroom",),
     "fan": ("fan",),
-    "scentsy": ("scentsy",),
+    # The Scentsy plug, "Candle Warmer" in HA since 2026-11-29 (and what STT hears).
+    "scentsy": ("scentsy", "sensi", "sensei", "candle", "warmer"),
     "avengers": ("avengers",),
     "tower": ("tower",),
     "wii": ("wii",),
