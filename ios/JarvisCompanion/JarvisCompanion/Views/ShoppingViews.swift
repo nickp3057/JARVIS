@@ -307,6 +307,7 @@ struct ShoppingListView: View {
 
     private func detail(_ item: ShoppingItem) -> String? {
         let parts = (item.quantity > 1 ? ["×\(item.quantity)"] : []) + (item.note.isEmpty ? [] : [item.note])
+            + (item.oneTime ? ["Just once"] : [])
         return parts.isEmpty ? nil : parts.joined(separator: " · ")
     }
 
@@ -628,6 +629,7 @@ struct ShoppingItemEditor: View {
                 Section {
                     Stepper("Quantity: \(draft.quantity)", value: $draft.quantity, in: 1...99)
                     Toggle("On the shopping list", isOn: $draft.onList).tint(JarvisTheme.cyan)
+                    Toggle("Just this once (don't keep it saved)", isOn: $draft.oneTime).tint(JarvisTheme.cyan)
                 } footer: {
                     if let item, item.timesBought > 0 {
                         Text("Bought \(item.timesBought)×" + (item.lastBought.map {

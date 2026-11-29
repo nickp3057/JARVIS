@@ -120,6 +120,19 @@ def _sounds_like_the_tv(text: str, speaker) -> bool:  # noqa: ANN001
         floor = 0.30
     if floor <= 0 or speaker.score is None or speaker.score >= floor or _JARVIS.search(text):
         return False
+    # Under ``VOICE_JUNK_FLOOR`` (default 0.12) it's nobody in the room, TV
+    # or not: a phone video, a game, people in the hall. Three weeks of logs
+    # (2026-11-10..29) had ~25 such wakes ("89-yarder from Utah", "Vroom
+    # Vroom", "I'm gonna call Kat") and Nick's own commands above that or
+    # saying "Jarvis".
+    try:
+        junk = float(os.getenv("VOICE_JUNK_FLOOR", "0.12"))
+    except ValueError:
+        junk = 0.12
+    # Three words or more: a short command ("goodnight", "game time") from
+    # Nick at a bad angle still counts.
+    if speaker.score < junk and len(text.split()) >= 3:
+        return True
     return _tv_playing()
 
 

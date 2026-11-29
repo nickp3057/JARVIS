@@ -6,6 +6,11 @@ catalog items flagged ``on_list``. Typing "face lotion" suggests the saved
 "CeraVe PM face lotion" with its photo; ticking it off ("bought") takes it off
 the list, counts the purchase and keeps it in the catalog for next time.
 
+A one-time item ("try Dude Wipes from Walmart", ``one_time``) sits on the
+list like any other but isn't a staple: once bought or taken off the list it
+drops out of the catalog and suggestions. The row stays (hidden) so the app's
+Undo still works.
+
 Database: memory/shopping.db. Photos: memory/shopping_photos/<id>.jpg, or <id>.png for a
 transparent cut-out.
 """
@@ -56,6 +61,10 @@ def _connect() -> sqlite3.Connection:
             );
             """
         )
+        columns = {r["name"] for r in conn.execute("PRAGMA table_info(shopping_items)")}
+        if "one_time" not in columns:
+            conn.execute("ALTER TABLE shopping_items ADD COLUMN one_time INTEGER NOT NULL DEFAULT 0")
+            conn.commit()
         _schema_ready.add(str(_DB_PATH))
     return conn
 
@@ -79,6 +88,7 @@ def _row(row: sqlite3.Row) -> dict[str, Any]:
         "store": row["store"],
         "quantity": row["quantity"],
         "on_list": bool(row["on_list"]),
+        "one_time": bool(row["one_time"]),
         "has_photo": bool(row["has_photo"]),
         "photo_version": row["photo_version"],
         "times_bought": row["times_bought"],
@@ -100,10 +110,11 @@ def get_item(item_id: int) -> dict[str, Any] | None:
 
 
 def catalog() -> list[dict[str, Any]]:
-    """Every saved item, most bought (then most recently used) first."""
+    """Every saved item, most bought (then most recently used) first. A
+    one-time item counts only while it's on the list."""
     with _db() as conn:
         rows = conn.execute(
-            "SELECT * FROM shopping_items ORDER BY times_bought DESC,"
+            "SELECT * FROM shopping_items WHERE one_time = 0 OR on_list = 1 ORDER BY times_bought DESC,"
             " COALESCE(last_bought_at, added_at, created_at) DESC, name COLLATE NOCASE"
         ).fetchall()
     return [_row(r) for r in rows]
@@ -169,17 +180,17 @@ def find_item(name: str) -> dict[str, Any] | None:
 # --- Writes ------------------------------------------------------------------
 
 def create_item(name: str, note: str = "", store: str = "", on_list: bool = True,
-                quantity: int = 1) -> dict[str, Any]:
+                quantity: int = 1, one_time: bool = False) -> dict[str, Any]:
     name = _clean(name, 120)
     if not name:
         raise ValueError("an item needs a name")
     now = time.time()
     with _db() as conn:
         cur = conn.execute(
-            "INSERT INTO shopping_items (name, note, store, quantity, on_list, added_at, created_at)"
-            " VALUES (?, ?, ?, ?, ?, ?, ?)",
+            "INSERT INTO shopping_items (name, note, store, quantity, on_list, one_time, added_at, created_at)"
+            " VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
             (name, _clean(note, 300), _clean(store, 60), max(1, min(int(quantity), 99)),
-             1 if on_list else 0, now if on_list else None, now),
+             1 if on_list else 0, 1 if one_time else 0, now if on_list else None, now),
         )
         item_id = cur.lastrowid
     return get_item(int(item_id))  # type: ignore[return-value]
@@ -195,10 +206,11 @@ def update_item(item_id: int, fields: dict[str, Any]) -> dict[str, Any] | None:
     note = _clean(fields.get("note", current["note"]), 300)
     store = _clean(fields.get("store", current["store"]), 60)
     quantity = max(1, min(int(fields.get("quantity", current["quantity"]) or 1), 99))
+    one_time = bool(fields.get("one_time", current["one_time"]))
     with _db() as conn:
         conn.execute(
-            "UPDATE shopping_items SET name = ?, note = ?, store = ?, quantity = ? WHERE id = ?",
-            (name, note, store, quantity, item_id),
+            "UPDATE shopping_items SET name = ?, note = ?, store = ?, quantity = ?, one_time = ? WHERE id = ?",
+            (name, note, store, quantity, 1 if one_time else 0, item_id),
         )
     return get_item(item_id)
 
@@ -330,6 +342,8 @@ def _label(item: dict[str, Any]) -> str:
         text = f"{item['quantity']}× {text}"
     if item["note"]:
         text += f" ({item['note']})"
+    if item.get("one_time"):
+        text += " (just this once)"
     return text
 
 

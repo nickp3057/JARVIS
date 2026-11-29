@@ -30,10 +30,21 @@ class TvWakeFilterTests(unittest.TestCase):
 
     def test_only_while_the_tv_plays_and_can_be_switched_off(self) -> None:
         with patch.object(room_voice, "_tv_playing", return_value=False):
-            self.assertFalse(room_voice._sounds_like_the_tv("lights on", guest(0.1)))
+            self.assertFalse(room_voice._sounds_like_the_tv("lights on", guest(0.2)))
         with patch.object(room_voice, "_tv_playing", return_value=True), \
                 patch.dict(os.environ, {"VOICE_TV_FLOOR": "0"}):
             self.assertFalse(room_voice._sounds_like_the_tv("lights on", guest(0.1)))
+
+
+    def test_nobody_in_the_room_is_dropped_tv_or_not(self) -> None:
+        """A phone video or the hallway (2026-11-29): under VOICE_JUNK_FLOOR, no TV needed."""
+        with patch.object(room_voice, "_tv_playing", return_value=False):
+            self.assertTrue(room_voice._sounds_like_the_tv("89-yarder from Utah lastly", guest(0.09)))
+            self.assertFalse(room_voice._sounds_like_the_tv("Hey Jarvis, lights", guest(0.05)))
+            self.assertFalse(room_voice._sounds_like_the_tv("game time", guest(0.16)))
+            self.assertFalse(room_voice._sounds_like_the_tv("goodnight", guest(0.0)))  # short: still his
+            with patch.dict(os.environ, {"VOICE_JUNK_FLOOR": "0"}):
+                self.assertFalse(room_voice._sounds_like_the_tv("89-yarder from Utah lastly", guest(0.09)))
 
 
 class DeskMicTests(unittest.TestCase):

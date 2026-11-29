@@ -9,6 +9,8 @@ struct ShoppingItem: Codable, Identifiable, Hashable {
     var store: String
     var quantity: Int
     var onList: Bool
+    /// A one-off buy: drops out of the catalog once bought (older Cores omit it).
+    var oneTime: Bool = false
     var hasPhoto: Bool
     var photoVersion: Int
     var timesBought: Int
@@ -18,6 +20,7 @@ struct ShoppingItem: Codable, Identifiable, Hashable {
     enum CodingKeys: String, CodingKey {
         case id, name, note, store, quantity
         case onList = "on_list"
+        case oneTime = "one_time"
         case hasPhoto = "has_photo"
         case photoVersion = "photo_version"
         case timesBought = "times_bought"
@@ -51,6 +54,25 @@ struct ShoppingItem: Codable, Identifiable, Hashable {
     }
 }
 
+// In an extension so the memberwise init stays (tests build items with it).
+extension ShoppingItem {
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decode(Int.self, forKey: .id)
+        name = try c.decode(String.self, forKey: .name)
+        note = try c.decode(String.self, forKey: .note)
+        store = try c.decode(String.self, forKey: .store)
+        quantity = try c.decode(Int.self, forKey: .quantity)
+        onList = try c.decode(Bool.self, forKey: .onList)
+        oneTime = try c.decodeIfPresent(Bool.self, forKey: .oneTime) ?? false
+        hasPhoto = try c.decode(Bool.self, forKey: .hasPhoto)
+        photoVersion = try c.decode(Int.self, forKey: .photoVersion)
+        timesBought = try c.decode(Int.self, forKey: .timesBought)
+        addedAt = try c.decodeIfPresent(Double.self, forKey: .addedAt)
+        lastBoughtAt = try c.decodeIfPresent(Double.self, forKey: .lastBoughtAt)
+    }
+}
+
 struct ShoppingOverview: Decodable, Equatable {
     var list: [ShoppingItem]
     var catalog: [ShoppingItem]
@@ -62,6 +84,7 @@ struct ShoppingItemDraft: Encodable {
     var store = ""
     var quantity = 1
     var onList = true
+    var oneTime = false
 
     init() {}
 
@@ -71,11 +94,13 @@ struct ShoppingItemDraft: Encodable {
         store = item.store
         quantity = item.quantity
         onList = item.onList
+        oneTime = item.oneTime
     }
 
     enum CodingKeys: String, CodingKey {
         case name, note, store, quantity
         case onList = "on_list"
+        case oneTime = "one_time"
     }
 }
 

@@ -1079,6 +1079,7 @@ class ShoppingItemRequest(BaseModel):
     store: str = Field(default="", max_length=60)
     quantity: int = Field(default=1, ge=1, le=99)
     on_list: bool = True
+    one_time: bool = False
 
 
 class ShoppingListRequest(BaseModel):
@@ -1109,7 +1110,7 @@ def shopping_create(request: ShoppingItemRequest, _: None = Depends(authorize)) 
     from brain import shopping
     try:
         return {"item": shopping.create_item(request.name, request.note, request.store,
-                                             request.on_list, request.quantity)}
+                                             request.on_list, request.quantity, request.one_time)}
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
 

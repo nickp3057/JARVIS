@@ -154,7 +154,7 @@ v1 shipped 2026-10-27 and is the TV's home screen (JARVIS.md "JARVIS TV"). Open:
 - [ ] Wake-up options once Nick has lived with it ("idk what i want yet"): snooze length, a gentler start.
 - [ ] TV LED under the screen still flashing overnight? If so, close the SSE stream on screen-off.
 - [ ] **TV still drops Wi-Fi asleep (Nick, 2026-11-29).** `StayReachable` (8.4) didn't fix it. Options in order: Ethernet to the TV (a cable or a powerline/MoCA adapter; best, ends it), check the TCL's Settings › Network › "Network standby"/"Wake on Wi-Fi" and that the TV is on 2.4 GHz vs 5 GHz (2.4 holds better in standby), give it a DHCP reservation on the Xfinity gateway (its IP drifts, 10.0.0.46), and as a last resort a smart plug isn't the answer (cold boot loses network standby entirely).
-- [ ] **One-time store buys** (asked 2026-11-28: "try Dude Wipes from Walmart without adding it to my shopping list"): JARVIS logged it; a one-off "buy once" item that doesn't become a staple.
+- [x] **One-time store buys** (asked 2026-11-28): shipped 2026-11-29 as one-time shopping items (6.141).
 
 ### Loose ends and small debt
 

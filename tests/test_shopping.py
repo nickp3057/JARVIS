@@ -50,6 +50,19 @@ class StoreTests(ShoppingTestCase):
         self.assertTrue(again["on_list"])
         self.assertEqual(again["quantity"], 2)
 
+    def test_one_time_item_leaves_the_catalog_once_bought(self) -> None:
+        from brain import tools
+        reply = tools.execute_tool("add_to_shopping_list", {"item": "Dude Wipes", "store": "Walmart", "one_time": True})
+        self.assertIn("one-time", reply)
+        item = shopping.current_list()[0]
+        self.assertTrue(item["one_time"])
+        self.assertIn("just this once", shopping.describe_list())
+        self.assertEqual(shopping.suggest("dude")[0]["id"], item["id"])  # findable while it's on the list
+        shopping.mark_bought(item["id"])
+        self.assertEqual(shopping.catalog(), [])
+        self.assertIsNone(shopping.find_item("Dude Wipes"))
+        self.assertTrue(shopping.undo_bought(item["id"])["on_list"])  # the app's Undo still works
+
     def test_undo_bought_restores_and_uncounts(self) -> None:
         item = shopping.create_item("Milk")
         shopping.mark_bought(item["id"])

@@ -1325,14 +1325,17 @@ def _tool_add_to_shopping_list(args: dict[str, Any]) -> str:
             options = "; ".join(m["name"] + (f" ({m['note']})" if m["note"] else "") for m in matches)
             return (f"Several saved items match {name!r}: {options}. Ask Nick which, then call again "
                     "with that exact name, or with new_item=true to save a new one.")
+    one_time = bool(args.get("one_time"))
     if saved is not None:
         item = shopping.add_to_list(int(saved["id"]), int(quantity) if quantity else None)
         return f"{item['name']} is on the shopping list, sir." if item else "That item has vanished, sir."
     try:
         item = shopping.create_item(name, str(args.get("note") or ""), str(args.get("store") or ""),
-                                    True, int(quantity or 1))
+                                    True, int(quantity or 1), one_time)
     except ValueError as exc:
         return f"I couldn't add that, sir: {exc}"
+    if one_time:
+        return f"Added {item['name']} to the shopping list as a one-time buy, sir; it won't stay saved once you've got it."
     return f"Added {item['name']} to the shopping list, sir."
 
 
@@ -3053,7 +3056,9 @@ _CUSTOM_TOOLS: list[dict[str, Any]] = [
         "name": "add_to_shopping_list",
         "description": (
             "Put something on Nick's shopping list. Saved items are matched by name (\"face lotion\" "
-            "finds his saved CeraVe lotion); anything new is saved for next time."
+            "finds his saved CeraVe lotion); anything new is saved for next time, unless one_time: "
+            "for something he just wants to try or needs once (\"I want to try Dude Wipes from "
+            "Walmart\", \"just this once\"), which leaves the catalog once bought."
         ),
         "input_schema": {
             "type": "object",
@@ -3063,6 +3068,7 @@ _CUSTOM_TOOLS: list[dict[str, Any]] = [
                 "note": {"type": "string", "description": "Brand/size detail, only for a new item."},
                 "store": {"type": "string", "description": "Where he buys it (e.g. Walmart), only for a new item."},
                 "new_item": {"type": "boolean", "description": "Save as a new item even though saved items match."},
+                "one_time": {"type": "boolean", "description": "A one-off buy, not a staple to keep for next time."},
             },
             "required": ["item"],
         },
