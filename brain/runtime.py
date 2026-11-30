@@ -170,6 +170,9 @@ class JarvisRuntime:
         self._reminder_event_ids = _BoundedKeys(500)  # dedupe only; old ids drop off
         self._pending_announcements: deque[str] = deque(maxlen=50)
         self._next_announce_id = 1
+        # When a front end last asked for due reminders (see _reminder_fallback_loop).
+        self._last_reminder_pop = time.monotonic()
+        self._reminder_fallback_started = False
         self._calendar_monitor_started = False
         self._calendar_monitor_failed = False
         self._calendar_alert_keys = _BoundedKeys(500)
@@ -294,6 +297,10 @@ class JarvisRuntime:
         if not self._wake_monitor_started:
             self._wake_monitor_started = True
             self._spawn(self._wake_monitor_loop)
+
+        if not self._reminder_fallback_started:
+            self._reminder_fallback_started = True
+            self._spawn(self._reminder_fallback_loop)
 
         from integrations import schwab
         if schwab.configured() and not self._schwab_monitor_started:
@@ -1028,6 +1035,7 @@ class JarvisRuntime:
         Both Timer and Reminder expose ``.id`` and ``.message`` so they share
         the same announcement path in the voice runner.
         """
+        self._last_reminder_pop = time.monotonic()
         due: list = list(pop_expired())
         due.extend(_pop_due_reminders())
         with self._lock:
@@ -1037,6 +1045,31 @@ class JarvisRuntime:
                 self._next_announce_id += 1
                 due.append(SpokenAnnouncement(id=ann_id, message=text))
         for item in due:
+            self._record_reminder_event(item)
+        return due
+
+    def _reminder_fallback_loop(self) -> None:
+        """Due reminders and timers still go out when nothing is popping them.
+
+        Speaking them belongs to the front end that pops them (the room voice
+        every second in server mode). If none has asked for
+        ``REMINDER_FALLBACK_S`` (60), say the room voice is off or its mic is
+        gone, pop them here: a reminder still pushes to the phone and shows
+        on the TV through ``_record_reminder_event``; nothing is spoken.
+        Spoken announcements stay queued for when a speaker comes back."""
+        while not self._stop_monitors.wait(15.0):
+            try:
+                self._reminder_fallback_pass()
+            except Exception:  # noqa: BLE001 - a bad pass must not end the loop
+                log.exception("Reminder fallback pass failed")
+
+    def _reminder_fallback_pass(self) -> list:
+        if time.monotonic() - self._last_reminder_pop < _env_float("REMINDER_FALLBACK_S", 60.0, 10.0):
+            return []
+        due: list = list(pop_expired())
+        due.extend(_pop_due_reminders())
+        for item in due:
+            log.info("Reminder fallback: %s came due with no front end listening; pushed, not spoken", item.id)
             self._record_reminder_event(item)
         return due
 

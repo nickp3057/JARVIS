@@ -168,7 +168,8 @@ v1 shipped 2026-10-27 and is the TV's home screen (JARVIS.md "JARVIS TV"). Open:
 - [ ] Phone cleanup (6.110/6.111): typing in Chat and watching a reply stream should feel smooth now; Needs attention is one line per alert with count, autopilot and Refresh in its header; the alert sheet's quick link (Log in to Schwab, Open Transfers/Services/Storage, Review the fix) lands where it says, from the Control tab and from a tapped push.
 - [ ] Time-sensitive wake push: Nick accepts the updated Program License Agreement at developer.apple.com, then add `com.apple.developer.usernotifications.time-sensitive` to `JarvisCompanion.entitlements`. Until then Focus/Sleep can hold the wake-up push.
 - [ ] Room voice: start speaking the first sentence of long answers sooner (skipped: spoken replies are one sentence).
-- [ ] Reminders only fire while something pops them (room voice in server mode); a Core without the room voice never sends them.
+- [x] Reminders only fire while something pops them (room voice in server mode); a Core without the room voice never sends them. (Fixed 6.147: `_reminder_fallback_loop` pushes them after `REMINDER_FALLBACK_S`.)
+- [ ] **TV holds a `chat` token and has ADB open on the LAN (:5555):** anyone on the Wi-Fi can `adb connect` and read its token. `chat` is a guest (voice-locked tools refused) and enrolment now needs the companion token, but the token still reads `/api/portfolio`, `/api/presence` (home/away) and alerts. Options: turn off network ADB when not deploying (Developer options), or a separate Wi-Fi for guests.
 - [ ] Playwright on the Surface (`pip install playwright` + `python -m playwright install --with-deps chromium`) if JARVIS should click and fill forms; without it he reads pages over plain HTTP.
 
 ### Autopilot, Needs attention sheet, Donna unlock (2026-11-20, companion 6.97): check after deploy

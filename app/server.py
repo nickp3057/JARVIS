@@ -1825,8 +1825,10 @@ class VoiceEnrollRequest(BaseModel):
 
 
 @app.post("/api/voice/enroll")
-def voice_enroll(body: VoiceEnrollRequest, _: None = Depends(require_scope("chat"))) -> dict[str, object]:
-    """Teach JARVIS my voice from the iPad: ``start`` arms voice ID enrolment
+def voice_enroll(body: VoiceEnrollRequest, _: None = Depends(authorize)) -> dict[str, object]:
+    """Teach JARVIS my voice from the iPad (companion token only: a client
+    token's ``chat`` scope is a guest's, and a new print decides who counts
+    as Nick, money tools included): ``start`` arms voice ID enrolment
     for ``mic`` and the room voice listens there for the lines (no wake word);
     the iPads show each line from ``/api/voice/stream``'s ``enroll``.
     ``cancel`` stops it and leaves the old print alone."""

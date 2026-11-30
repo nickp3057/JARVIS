@@ -81,6 +81,23 @@ class RuntimeCoreTests(unittest.TestCase):
             self.assertEqual([d.message for d in due], ["The laundry is done, sir."])
             self.assertEqual(self.rt.pop_due_reminders(), [])
 
+    def test_reminder_fallback_only_when_nobody_pops(self) -> None:
+        """Room voice off: due reminders still push (not spoken); announcements wait."""
+        from brain.reminders import Reminder
+        reminder = Reminder(id="r1", text="Call Gma", due_at=1)
+        self.rt.announce("Spoken only, sir.")
+        with patch.object(runtime_module, "pop_expired", return_value=[]), \
+                patch.object(runtime_module, "_pop_due_reminders", return_value=[reminder]), \
+                patch.object(self.rt, "raise_alert") as alert:
+            self.assertEqual(self.rt._reminder_fallback_pass(), [])  # a front end popped just now (setUp)
+            self.rt._last_reminder_pop -= 120
+            self.assertEqual(self.rt._reminder_fallback_pass(), [reminder])
+        alert.assert_called_once()
+        self.assertEqual(alert.call_args.args[2], "Call Gma")
+        with patch.object(runtime_module, "pop_expired", return_value=[]), \
+                patch.object(runtime_module, "_pop_due_reminders", return_value=[]):
+            self.assertEqual([d.message for d in self.rt.pop_due_reminders()], ["Spoken only, sir."])
+
     def test_alerts_go_to_the_inbox_and_the_bus(self) -> None:
         self.rt.raise_alert("test", "Hello", "World", source="unit", push=False)
         self.assertEqual(self.rt.recent_events()[0].title, "Hello")
@@ -121,7 +138,8 @@ class MonitorSwitchTests(unittest.TestCase):
                                      "LIGHT_SYNC": "1"}):
             self.rt.start_monitors()
             self.rt.start_monitors()  # a second call starts nothing twice
-        self.assertEqual(sorted(self.started), ["_alert_recheck_loop", "_home_monitor_entry", "_light_sync_loop", "_presence_monitor_loop", "_wake_monitor_loop",
+        self.assertEqual(sorted(self.started), ["_alert_recheck_loop", "_home_monitor_entry", "_light_sync_loop", "_presence_monitor_loop",
+                                            "_reminder_fallback_loop", "_wake_monitor_loop",
                                                 "_watch_monitor_loop", "_watchdog_loop"])
 
     def test_configured_integrations_get_their_monitors(self) -> None:
@@ -136,7 +154,7 @@ class MonitorSwitchTests(unittest.TestCase):
             self.rt.start_monitors()
         self.assertEqual(sorted(self.started), ["_alert_recheck_loop", "_calendar_monitor_loop", "_deadman_loop",
                                                 "_download_monitor_loop", "_email_triage_loop",
-                                                "_nas_host_monitor_loop", "_temp_4k_monitor_loop",
+                                                "_nas_host_monitor_loop", "_reminder_fallback_loop", "_temp_4k_monitor_loop",
                                                 "_wake_monitor_loop", "_watchdog_loop"])
 
     def test_monitor_switch_words(self) -> None:

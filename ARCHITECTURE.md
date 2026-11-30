@@ -441,6 +441,10 @@ the shared colour theme (`PUT /api/theme`). Everything else stays admin-only
   disables the device watch.
 - `DEVICE_OFFLINE_ALERT_MIN`: minutes unavailable before alerting, default 10.
 - `DEVICE_WATCH_INTERVAL_S`: poll interval, default 60.
+- `REMINDER_FALLBACK_S`: reminder fallback (runtime `_reminder_fallback_loop`,
+  always on): when no front end has asked for due reminders this long (the
+  room voice off or its mic gone), Core pops them itself so they still push
+  to the phone and TV (not spoken), default 60.
 - `ARR_STACK_INDEXER_ALERT_AFTER_S`: one indexer must be down this long before
   it pushes, default 1200 (20 minutes).
 - NAS host monitor (`integrations/nas_host.py`, runtime `_nas_host_monitor_loop`):

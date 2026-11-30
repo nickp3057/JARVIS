@@ -264,6 +264,23 @@ class ServerChatTests(unittest.TestCase):
                 client.post("/chat", json={"message": "hi"}, headers={"Authorization": "Bearer tv-token"})
         self.assertEqual(seen, ["guest", "nick", "nick"])
 
+    def test_client_token_cannot_enrol_a_voiceprint(self) -> None:
+        """A new print decides who counts as Nick (money tools too): the TV's
+        chat scope is a guest's, so only the companion token may arm it."""
+        from fastapi.testclient import TestClient
+        import app.server as server
+        from brain import speaker_id
+        with patch.dict(os.environ, {"JARVIS_API_TOKEN": "admin"}), \
+                patch("app.client_tokens.scopes_for", return_value=("tv", frozenset({"chat"}))), \
+                patch.object(speaker_id, "available", return_value=False):
+            client = TestClient(server.app)
+            refused = client.post("/api/voice/enroll", json={"action": "start"},
+                                  headers={"Authorization": "Bearer tv-token"})
+            allowed = client.post("/api/voice/enroll", json={"action": "start"},
+                                  headers={"Authorization": "Bearer admin"})
+        self.assertEqual(refused.status_code, 401)
+        self.assertEqual(allowed.status_code, 200)
+
 
 @unittest.skipUnless(os.getenv("VOICE_ID_TEST_MODEL"), "set VOICE_ID_TEST_MODEL to a TitaNet .onnx to run")
 class RealModelTests(unittest.TestCase):
