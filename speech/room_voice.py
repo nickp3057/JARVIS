@@ -197,6 +197,9 @@ class RoomVoice:
         self._spoke = False
         self._noise = 0.0  # the room's background level (RMS), learned between commands
         self._wake_hits = 0  # consecutive frames over the threshold (debounce)
+        # Near-miss bursts per mic: (peak score, frames over the threshold); see _note_near_miss.
+        self._near: dict[str, tuple[float, int]] = {}
+        self._near_logged: dict[str, float] = {}
         self._last_wake_score = 0.0  # the score of the last wake that fired
         # The satellite this exchange is on (None: the desk mic and speaker).
         self._source = None
@@ -316,6 +319,7 @@ class RoomVoice:
         top = max(scores.values(), default=0.0)
         if top < wake_threshold():
             self._wake_hits = 0
+            self._note_near_miss("desk", top, fired=False)
             return False
         self._wake_hits += 1
         try:
@@ -323,7 +327,9 @@ class RoomVoice:
         except ValueError:
             needed = 2
         if self._wake_hits < needed:
+            self._note_near_miss("desk", top, fired=False)
             return False
+        self._note_near_miss("desk", top, fired=True)
         log.info("Wake word fired (score=%.2f, %d frames)", top, self._wake_hits)
         self._wake_hits = 0
         self._last_wake_score = top
@@ -365,6 +371,7 @@ class RoomVoice:
         top = max(scores.values(), default=0.0)
         if top < wake_threshold():
             sat.wake_hits = 0
+            self._note_near_miss(sat.name, top, fired=False)
             return None
         sat.wake_hits += 1
         try:
@@ -372,10 +379,46 @@ class RoomVoice:
         except ValueError:
             needed = 2
         if sat.wake_hits < needed:
+            self._note_near_miss(sat.name, top, fired=False)
             return None
+        self._note_near_miss(sat.name, top, fired=True)
         log.info("Wake word fired on satellite %s (score=%.2f)", sat.name, top)
         sat.wake_hits = 0
         return top
+
+    def _note_near_miss(self, mic: str, top: float, *, fired: bool) -> None:
+        """Log a wake word that almost fired, so misses can be tuned
+        (Nick, 2026-11-19: "sometimes Hey JARVIS doesn't hear me the first
+        time"; a miss used to leave no trace). A burst of frames scoring at
+        least ``WAKE_NEAR_MISS`` x the threshold (default 0.6) that ends
+        without firing logs one line with its peak and how many frames
+        cleared the threshold (a 1-frame peak means ``WAKE_CONSECUTIVE``
+        cut it). At most one line per mic every 10 s, so TV chatter can't
+        flood the log."""
+        from speech.wake import wake_threshold
+        threshold = wake_threshold()
+        if fired:
+            self._near.pop(mic, None)
+            return
+        try:
+            ratio = float(os.getenv("WAKE_NEAR_MISS", "0.6"))
+        except ValueError:
+            ratio = 0.6
+        if ratio <= 0:
+            return
+        if top >= threshold * ratio:
+            peak, over = self._near.get(mic, (0.0, 0))
+            self._near[mic] = (max(peak, top), over + (top >= threshold))
+            return
+        burst = self._near.pop(mic, None)
+        if burst is None:
+            return
+        now = time.monotonic()
+        if now - self._near_logged.get(mic, -1e9) < 10.0:
+            return
+        self._near_logged[mic] = now
+        log.info("Wake near-miss on %s: peak %.2f (threshold %.2f), %d frame(s) over, %s needed",
+                 mic, burst[0], threshold, burst[1], os.getenv("WAKE_CONSECUTIVE", "2"))
 
     def _reset_detectors(self) -> None:
         self.detector.reset()
