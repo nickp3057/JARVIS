@@ -30,6 +30,24 @@ class ReminderStoreTests(unittest.TestCase):
         self.assertEqual([r.text for r in self.store.list_items()], ["bins", "call mum", "milk"])
         self.assertEqual(self.store.add("  ").text, "Reminder")
 
+    def test_when_home_fires_once_on_arrival_and_stays_a_todo(self) -> None:
+        home = self.store.add("lock the TV's IP on Dad's phone", due_at=self.now + 60, when_home=True)
+        self.assertIsNone(home.due_at)  # never a timed reminder
+        self.now += 120
+        self.assertEqual(self.store.pop_due(), [])  # time alone never fires it
+        self.assertEqual([r.id for r in self.store.pop_home()], [home.id])
+        self.assertEqual(self.store.pop_home(), [])
+        self.assertIn(home.id, [r.id for r in self.store.list_items()])
+        restored = reminders._ReminderStore().list_items()[0]
+        self.assertTrue(restored.when_home and restored.announced)
+
+    def test_when_home_listed_as_such_until_it_fires(self) -> None:
+        with patch.object(reminders, "_store", self.store):
+            self.store.add("bins", when_home=True)
+            self.assertIn("bins when you get home", reminders.list_reminders())
+            self.store.pop_home()
+            self.assertNotIn("when you get home", reminders.list_reminders())
+
     def test_due_reminders_announce_once_and_todos_never(self) -> None:
         self.store.add("milk")
         self.store.add("bins", due_at=self.now + 60)
@@ -93,3 +111,19 @@ class JsonStoreTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class WhenHomeToolTests(unittest.TestCase):
+    def test_tool_sets_a_home_reminder_and_says_so(self) -> None:
+        from brain import presence, tools
+        made = []
+        fake = lambda text, due_at=None, when_home=False: made.append((text, due_at, when_home)) or \
+            reminders.Reminder(id="rx", text=text, when_home=when_home)
+        with patch.object(tools, "add_reminder", side_effect=fake):
+            with patch.object(presence, "location", return_value="away"):
+                reply = tools._tool_add_reminder({"text": "lock the TV IP", "when_home": True})
+            self.assertIn("when you get home", reply)
+            with patch.object(presence, "location", return_value="home"):
+                reply = tools._tool_add_reminder({"text": "x", "when_home": True, "in_minutes": 5})
+            self.assertIn("next time you come home", reply)
+        self.assertEqual(made, [("lock the TV IP", None, True), ("x", None, True)])

@@ -456,6 +456,7 @@ class JarvisRuntime:
         if change.kind == "arrived":
             self.record_event(kind="presence", source="presence", title="Nick is home",
                               detail="Your phone is home again; the room talks again.")
+            self._home_reminders()
             return
         self.record_event(kind="presence", source="presence", title="Nick left",
                           detail="Your phone left home; the room keeps quiet until you're back.")
@@ -469,6 +470,16 @@ class JarvisRuntime:
                              f"{listed} {'is' if len(names) == 1 else 'are'} still on in your room.",
                              source="presence", severity="info", category="LEFT_ON",
                              dedupe_key="left_on", cooldown_s=600)
+
+    def _home_reminders(self) -> None:
+        """"Remind me when I get home": on arrival, each one pushes (phone,
+        TV) and is said in the room once he's in."""
+        from brain import reminders
+        for reminder in reminders.pop_home_reminders():
+            log.info("Home reminder %s: Nick arrived", reminder.id)
+            self._record_reminder_event(reminder)
+            self.announce(f"Welcome home, sir. You asked me to remind you: {reminder.text}",
+                          source="reminders", title="Reminder", record=False)
 
     def _watchdog_loop(self) -> None:
         """Once a minute: restart monitors that died, report ones that froze.

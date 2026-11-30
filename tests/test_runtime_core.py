@@ -98,6 +98,19 @@ class RuntimeCoreTests(unittest.TestCase):
                 patch.object(runtime_module, "_pop_due_reminders", return_value=[]):
             self.assertEqual([d.message for d in self.rt.pop_due_reminders()], ["Spoken only, sir."])
 
+    def test_arriving_home_fires_home_reminders(self) -> None:
+        from brain import presence, reminders
+        from brain.reminders import Reminder
+        home = Reminder(id="h1", text="Lock the TV's IP", when_home=True)
+        with patch.object(reminders, "pop_home_reminders", return_value=[home]), \
+                patch.object(self.rt, "raise_alert") as alert:
+            self.rt._presence_changed(presence.Change("arrived", 0.0))
+        self.assertEqual(alert.call_args.args[2], "Lock the TV's IP")
+        with patch.object(runtime_module, "pop_expired", return_value=[]), \
+                patch.object(runtime_module, "_pop_due_reminders", return_value=[]):
+            spoken = [d.message for d in self.rt.pop_due_reminders()]
+        self.assertEqual(spoken, ["Welcome home, sir. You asked me to remind you: Lock the TV's IP"])
+
     def test_alerts_go_to_the_inbox_and_the_bus(self) -> None:
         self.rt.raise_alert("test", "Hello", "World", source="unit", push=False)
         self.assertEqual(self.rt.recent_events()[0].title, "Hello")

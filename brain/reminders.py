@@ -38,6 +38,7 @@ class Reminder:
     created_at: float = 0.0
     done: bool = False
     announced: bool = False         # spoken announcement already made
+    when_home: bool = False         # goes off when Nick's phone next arrives home (brain/presence.py)
 
     @property
     def message(self) -> str:
@@ -59,6 +60,7 @@ class Reminder:
             created_at=float(raw.get("created_at", 0.0)),
             done=bool(raw.get("done", False)),
             announced=bool(raw.get("announced", False)),
+            when_home=bool(raw.get("when_home", False)),
         )
 
     def remaining_seconds(self) -> float | None:
@@ -92,13 +94,14 @@ class _ReminderStore:
 
     # --- Mutations ----------------------------------------------------------
 
-    def add(self, text: str, due_at: float | None = None) -> Reminder:
+    def add(self, text: str, due_at: float | None = None, when_home: bool = False) -> Reminder:
         text = (text or "").strip() or "Reminder"
         reminder = Reminder(
             id="r" + uuid.uuid4().hex[:7],
             text=text,
-            due_at=due_at,
+            due_at=None if when_home else due_at,
             created_at=time.time(),
+            when_home=when_home,
         )
         with self._lock:
             self._items.append(reminder)
@@ -158,14 +161,25 @@ class _ReminderStore:
                 self._persist_locked()
         return result
 
+    def pop_home(self) -> list[Reminder]:
+        """"When I get home" reminders, once each, on an arrival. They stay
+        on the list as to-dos until checked off."""
+        with self._lock:
+            result = [r for r in self._items if r.when_home and not r.done and not r.announced]
+            for r in result:
+                r.announced = True
+            if result:
+                self._persist_locked()
+        return result
+
 
 _store = _ReminderStore()
 
 
 # --- Public API -------------------------------------------------------------
 
-def add_reminder(text: str, due_at: float | None = None) -> Reminder:
-    return _store.add(text, due_at)
+def add_reminder(text: str, due_at: float | None = None, when_home: bool = False) -> Reminder:
+    return _store.add(text, due_at, when_home)
 
 def complete_reminder(reminder_id: str) -> str:
     return _store.complete(reminder_id)
@@ -189,6 +203,9 @@ def active_reminders(include_done: bool = False) -> list[Reminder]:
 def pop_due_reminders() -> list[Reminder]:
     return _store.pop_due()
 
+def pop_home_reminders() -> list[Reminder]:
+    return _store.pop_home()
+
 
 def _format_due(due_at: float | None) -> str:
     if due_at is None:
@@ -204,10 +221,13 @@ def list_reminders() -> str:
     if not items:
         return "You have no reminders, sir."
     timed = [r for r in items if r.due_at is not None]
-    todos = [r for r in items if r.due_at is None]
+    home = [r for r in items if r.when_home and not r.announced]
+    todos = [r for r in items if r.due_at is None and r not in home]
     parts: list[str] = []
     for r in timed:
         parts.append(f"({r.id}) {r.text} at {_format_due(r.due_at)}")
+    for r in home:
+        parts.append(f"({r.id}) {r.text} when you get home")
     for r in todos:
         parts.append(f"({r.id}) {r.text}")
     return "Reminders: " + "; ".join(parts) + "."

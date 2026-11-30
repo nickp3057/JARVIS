@@ -604,6 +604,13 @@ def _tool_add_reminder(args: dict[str, Any]) -> str:
         secs = float(in_minutes or 0) * 60 + float(in_hours or 0) * 3600
         if secs > 0:
             due_at = datetime.now().timestamp() + secs
+    if args.get("when_home"):
+        reminder = add_reminder(text, when_home=True)
+        from brain import presence
+        if presence.location() == "home":
+            return (f"Noted: {text}. Your phone reads home right now, so it goes off the next time "
+                    f"you come home. (id {reminder.id})")
+        return f"I'll remind you when you get home: {text}. (id {reminder.id})"
     reminder = add_reminder(text, due_at)
     if due_at is not None:
         return f"Reminder set for {_format_reminder_due(due_at)}: {text}. (id {reminder.id})"
@@ -2471,8 +2478,10 @@ _CUSTOM_TOOLS: list[dict[str, Any]] = [
             "to call mom', 'in 20 minutes'), work out the time using the "
             "current time and pass either due_iso (local ISO 8601 like "
             "2026-06-16T15:00) or in_minutes / in_hours. For an open to-do "
-            "with no time ('add milk to my list'), pass just the text. JARVIS "
-            "speaks timed reminders aloud when they come due."
+            "with no time ('add milk to my list'), pass just the text. For "
+            "'remind me when I get home to X', pass when_home=true (no time): it "
+            "goes off when his iPhone next arrives home. JARVIS speaks reminders "
+            "aloud when they come due."
         ),
         "input_schema": {
             "type": "object",
@@ -2481,6 +2490,8 @@ _CUSTOM_TOOLS: list[dict[str, Any]] = [
                 "due_iso": {"type": "string", "description": "Local ISO 8601 due time, e.g. 2026-06-16T15:00. Optional."},
                 "in_minutes": {"type": "number", "description": "Minutes from now until due. Optional."},
                 "in_hours": {"type": "number", "description": "Hours from now until due. Optional."},
+                "when_home": {"type": "boolean",
+                              "description": "Go off when Nick next arrives home ('when I get home'). Optional."},
             },
             "required": ["text"],
         },
