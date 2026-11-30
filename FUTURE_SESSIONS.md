@@ -108,7 +108,7 @@ Review checklist when home:
 - [ ] Untested live: `account_hash`, the order `Location` header id, `quotes`/`price_history` parsing, cash vs. margin (`cashAvailableForTrading` vs. `cashBalance`), unsettled sale proceeds counting toward a following buy.
 - [ ] Untested live since the 2026-11-14 safety pass: `accountNumber` on `/trader/v1/orders` entries (the open-order account filter and the lost-answer lookup rely on it); the "outcome unknown" reply after a Schwab timeout; whether `cashAvailableForTrading` already includes the filled part of a still-open sell, which `_in_flight_cash` would then count twice.
 - [ ] Amazon and SpaceX: Nick named them as holdings but the API doesn't show them. Another account, unticked on the hub's consent screen, or not bought yet?
-- [ ] Memory extractor saved a stale fact (id 754514f8, "pending confirmation with code 1957"): forget it.
+- [x] Memory extractor saved a stale fact (id 754514f8, "pending confirmation with code 1957"): forgotten 2026-11-29 with 8 other stale facts; the extractor now skips completed tasks and dates relative times.
 - [ ] Next when Nick says "go full crazy mode": playground + Coopa accounts and the $20/$5 split (`INVESTING_MAIN_ACCOUNT`); orders through the Schwab hub with hub-enforced limits; Approve/Deny on push notifications (WAKE_UP-style actions) for background-agent proposals; the playground's real account replaces the paper book.
 
 ### Room, scenes and screens

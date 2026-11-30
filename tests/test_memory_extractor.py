@@ -86,6 +86,9 @@ class MemoryExtractorTests(unittest.TestCase):
         call = client.calls[0]
         self.assertEqual(call["tool_choice"], {"type": "tool", "name": "record_memories"})
         self.assertIn("control_device", call["messages"][0]["content"])
+        # It knows today's date, so "tomorrow" can become a real date.
+        self.assertIn(datetime.now().strftime("%Y-%m-%d"), call["messages"][0]["content"])
+        self.assertIn("not a fact about Nick", call["system"])
 
     def test_low_confidence_inference_is_staged_not_saved(self) -> None:
         client = FakeClient({

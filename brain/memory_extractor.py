@@ -24,6 +24,7 @@ from __future__ import annotations
 import os
 import queue
 import threading
+from datetime import datetime
 from typing import Any, Callable
 
 from brain import habits
@@ -124,6 +125,15 @@ likes things done.
 Rules:
 - Most turns reveal nothing durable. Return an empty facts list for one-off
   commands, timers, weather checks, small talk, and questions about the world.
+- A task JARVIS carried out is not a fact about Nick: adding a film or show,
+  a temporary 4K copy, a download, a staged or approved trade, a confirmation
+  code, a skill request, a reminder or alarm. Those belong in the episode
+  line only. Store a preference only when Nick states how he likes things
+  done from now on.
+- Write times as dates: turn "tomorrow", "last week" or "seven weeks ago"
+  into an absolute date using today's date (given with the exchange). A plan
+  that will simply be over once its day passes ("a date tomorrow") is not
+  worth storing at all.
 - Skip anything the existing memories already cover. If the exchange changes a
   known value, reuse that memory's key, or set supersedes_id to the old memory's
   id, so it is revised rather than duplicated.
@@ -239,6 +249,7 @@ def _call_model(
     tools: list[tuple[str, dict[str, Any]]],
 ) -> dict[str, Any]:
     prompt = (
+        f"Today is {datetime.now().strftime('%A %Y-%m-%d')}.\n\n"
         f"Existing memories about Nick:\n{_existing_memories_text()}\n\n"
         f"Standing orders already in force:\n{standing_orders.render_block() or '(none)'}\n\n"
         f"Tools JARVIS used this turn: {_tools_text(tools)}\n\n"
