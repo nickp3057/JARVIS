@@ -140,6 +140,10 @@ def _nas(alert: event_bus.Alert, live: _Live) -> bool | None:
         elif key == "cpu-temp":
             if health.get("cpu_temp_c") is None:
                 return None
+        elif key == "immich-backup":
+            immich = health.get("immich")
+            if not isinstance(immich, dict) or immich.get("last_upload") is None:
+                return None
         elif key != "host-health-stale":
             return None
     return False

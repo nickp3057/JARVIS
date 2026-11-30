@@ -136,6 +136,14 @@ def conditions(health: dict, observed: float, restarts_last_hour: dict[str, int]
                                                    f"(exit code {c.get('exit_code')}{oom})")
         elif c.get('health') == 'unhealthy':
             out[f'container:{name}'] = ('warning', f'Container {name} reports unhealthy')
+    immich = health.get('immich')
+    stale_days = _number('NAS_IMMICH_STALE_DAYS', 3)
+    if stale_days > 0 and isinstance(immich, dict) and isinstance(immich.get('last_upload'), (int, float)):
+        days = (observed - immich['last_upload']) / 86400
+        if days > stale_days:
+            last = datetime.fromtimestamp(immich['last_upload']).strftime('%a %b %-d')
+            out['immich-backup'] = ('warning', f'No photo backup to Immich in {int(days)} days (last upload {last}): '
+                                               'open Immich on your phone so it can catch up')
     limit = int(_number('NAS_CONTAINER_RESTARTS_ALERT', 3))
     for name, count in (restarts_last_hour or {}).items():
         if count >= limit and name not in ignored:
@@ -301,6 +309,9 @@ def describe(health: dict, observed: float) -> list[str]:
         lines.append(f"Disk {_disk_label(disk)}: {verdict}" + ''.join(f', {x}' for x in extra if x))
     for volume in _list(health, 'volumes'):
         lines.append(f"{volume.get('path')}: {volume.get('used_pct')}% used, {int(volume.get('free_bytes') or 0) / 1e9:.0f} GB free")
+    immich = health.get('immich')
+    if isinstance(immich, dict) and isinstance(immich.get('last_upload'), (int, float)):
+        lines.append(f"Last Immich photo upload: {_when(immich['last_upload'])} ({immich.get('file')})")
     if health.get('cpu_temp_c') is not None:
         lines.append(f"CPU {health['cpu_temp_c']} °C")
     errors = health.get('kernel_disk_errors')
@@ -315,7 +326,7 @@ def causes(health: dict, observed: float, alert_at: float) -> list[str]:
     """Host-level suspects for an incident, most serious first."""
     out = [detail for key, (severity, detail) in sorted(conditions(health, observed).items(),
                                                          key=lambda kv: kv[1][0] != 'critical')
-           if not key.startswith('disk-temp') and key != 'host-health-stale']
+           if not key.startswith('disk-temp') and key not in ('host-health-stale', 'immich-backup')]
     updater = health.get('updater')
     if isinstance(updater, dict) and updater.get('applied'):
         try:

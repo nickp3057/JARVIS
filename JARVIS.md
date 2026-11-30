@@ -2658,6 +2658,10 @@ there, so edit files with a `sudo python3` one-shot or vi.
   incident reports gain a "NAS host" section plus suspects such as "the
   updater applied a new gluetun image 13 h before this alert". See
   ARCHITECTURE.md "Runtime Monitor Settings" for the `NAS_HOST_*` settings.
+  2026-11-29: the snapshot also records Immich's newest library upload, and
+  `nas_host` raises an `immich-backup` warning on Needs attention when the
+  phone hasn't backed up for `NAS_IMMICH_STALE_DAYS` (3) days. Nick turned
+  off the Immich app's per-upload notification; this is the safety net.
 
 - **Tap-to-chat incident reports (1.80 / build 82)** — Tapping a row in the
   companion's "Needs attention" card calls `POST /api/alerts/{id}/report`.

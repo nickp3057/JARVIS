@@ -4,8 +4,8 @@
 Writes /volume1/docker/watchdog/host-health.json (mode 644), which the
 read-only status key's stack_status.sh includes in its output. Read-only on
 the host: it runs `docker ps/inspect`, `smartctl -n standby` (never wakes a
-sleeping disk, and only every SMART_EVERY_S), and reads /proc, /sys and two
-logs. Nothing here restarts, writes config, or touches containers.
+sleeping disk, and only every SMART_EVERY_S), reads /proc, /sys and two
+logs, and stats the newest Immich library folders. Nothing here restarts, writes config, or touches containers.
 
 Sections fail independently into ``errors``; the file is always written.
 """
@@ -28,6 +28,9 @@ SMARTCTL = '/usr/sbin/smartctl'
 KERN_LOG = Path('/var/log/kern.log')
 HWMON_LOG = Path('/var/log/hwmon.log')
 UPDATER = WD / 'updater_status.txt'
+# Immich's storage template files every upload under
+# library/<user>/<year>/<yyyy-mm-dd taken>/, with the file's mtime = upload time.
+IMMICH_LIBRARY = Path('/volume1/docker/immich/library/library')
 SMART_EVERY_S = 1800
 _DISK_ERROR = re.compile(r'I/O error|Buffer I/O error|Medium Error|ata\d+(\.\d+)?: (failed command|exception|error|hard resetting)'
                          r'|md/raid\S*: .*(fail|disabl|degrad)|EXT4-fs error|BTRFS (error|critical)', re.I)
@@ -212,6 +215,22 @@ def updater(text: str, mtime: float) -> dict:
             'applied': applied[1].split() if applied else [], 'text': text[:2000]}
 
 
+def immich_uploads(root: Path = IMMICH_LIBRARY) -> dict:
+    """Newest upload into Immich's library. Adding a file bumps its date
+    folder's mtime, so only the few freshest folders' files are stat'ed."""
+    folders = [d for d in root.glob('*/*/*') if d.is_dir()]
+    if not folders:
+        raise RuntimeError(f'no date folders under {root}')
+    newest, name = 0.0, None
+    for folder in sorted(folders, key=lambda d: d.stat().st_mtime, reverse=True)[:5]:
+        for entry in os.scandir(folder):
+            if entry.is_file(follow_symlinks=False):
+                mtime = entry.stat(follow_symlinks=False).st_mtime
+                if mtime > newest:
+                    newest, name = mtime, entry.name
+    return {'last_upload': int(newest) if name else None, 'file': name}
+
+
 def collect(previous: dict | None = None, runner=run) -> dict:
     previous = previous or {}
     out: dict = {'generated_at': int(time.time()), 'errors': []}
@@ -231,6 +250,7 @@ def collect(previous: dict | None = None, runner=run) -> dict:
     section('fans', lambda: fans(tail(HWMON_LOG, 8192)))
     section('kernel_disk_errors', lambda: kernel_disk_errors(tail(KERN_LOG)), None)
     section('updater', lambda: updater(UPDATER.read_text()[:4096], UPDATER.stat().st_mtime))
+    section('immich', immich_uploads)
     return out
 
 

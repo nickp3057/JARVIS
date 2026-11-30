@@ -137,7 +137,9 @@ are documented at <https://man.openbsd.org/sshd.8#AUTHORIZED_KEYS_FILE_FORMAT>.
 start time, OOM), `/proc/mdstat`, `smartctl -j -n standby -H -A -i` per disk
 (every 30 min; a sleeping disk is skipped, never woken), volume usage, the
 thermal zones, the last `hwmon.log` fan line, disk-error lines from the tail
-of `kern.log`, and `updater_status.txt`. It changes nothing on the host.
+of `kern.log`, `updater_status.txt`, and the newest upload in Immich's
+library (`immich`: the mtime of the newest file in the five most recently
+changed `library/<user>/<year>/<date>/` folders). It changes nothing on the host.
 `stack_status.sh` adds the file to its JSON as `host_health`, so the
 read-only status key gains output, not privilege (no new key, sudo rule,
 Docker access or account change).

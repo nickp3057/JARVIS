@@ -151,6 +151,22 @@ class HostWatchTests(unittest.TestCase):
         self.assertEqual(found['volume:/volume2'][0], 'critical')
         self.assertIn('not running', found['host-health-stale'][1])
 
+    def test_immich_backup_older_than_three_days(self):
+        now = 1_793_000_000.0
+        fresh = _health(now, immich={'last_upload': now - 2.5 * 86400, 'file': 'IMG_1.HEIC'})
+        self.assertNotIn('immich-backup', nas_host.conditions(fresh, now))
+        stale = _health(now, immich={'last_upload': now - 4.2 * 86400, 'file': 'IMG_1.HEIC'})
+        found = nas_host.conditions(stale, now)
+        self.assertIn('No photo backup to Immich in 4 days', found['immich-backup'][1])
+        self.assertNotIn('immich-backup', nas_host.conditions(_health(now), now))  # older collector: no section
+        with patch.dict(os.environ, {'NAS_IMMICH_STALE_DAYS': '0'}):
+            self.assertNotIn('immich-backup', nas_host.conditions(stale, now))
+        self.assertFalse(any('Immich' in c for c in nas_host.causes(stale, now, now)))
+        watch = nas_host.HostWatch(self.path)
+        self.assertEqual(watch.step(_status(stale, now), now), [])
+        alerts = watch.step(_status(stale, now + 300), now + 300)
+        self.assertEqual(alerts[0].condition_keys, ('immich-backup',))
+
     def test_no_status_or_no_snapshot_is_not_judged(self):
         watch = nas_host.HostWatch(self.path)
         self.assertEqual(watch.step(None), [])
@@ -169,6 +185,22 @@ class HostWatchTests(unittest.TestCase):
         causes = nas_host.causes(health, now, now)
         self.assertTrue(any('gluetun, tailscale 13 h before' in c for c in causes))
         self.assertTrue(any('bad sectors' in c for c in causes))
+
+
+class ImmichCollectorTests(unittest.TestCase):
+    def test_newest_upload_comes_from_the_freshest_date_folders(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            for day, stamp in (('2026-11-01', 1000), ('2026-11-27', 3000), ('2025-06-02', 5000)):
+                folder = root / 'admin' / day[:4] / day
+                folder.mkdir(parents=True)
+                photo = folder / f'{day}.HEIC'
+                photo.write_bytes(b'x')
+                os.utime(photo, (stamp, stamp))
+                os.utime(folder, (stamp, stamp))
+            self.assertEqual(host_health.immich_uploads(root), {'last_upload': 5000, 'file': '2025-06-02.HEIC'})
+            with self.assertRaises(RuntimeError):
+                host_health.immich_uploads(root / 'missing')
 
 
 class InstallerTests(unittest.TestCase):
