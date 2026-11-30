@@ -120,7 +120,7 @@ Review checklist when home:
 - [ ] iPad Room tab: a now-playing / music card.
 - [ ] "Hey Google, game time / peace" → `scene.game_time` / `scene.peace` (needs HA linked to Google Home).
 - [ ] Answer screens, later cards: a movie's details, the TV remote, sending a card only to the screen nearest the voice that asked.
-- [ ] **Progress bar on the iPad for anything running** (2026-11-02): long jobs (Cleancut first, then downloads) publish progress events on the bus; the iPad Room tab shows them.
+- [x] **Progress bar on the iPad for anything running** (2026-11-02; shipped 6.146, 2026-11-29): `JobProgressStrip` + `GET /api/progress`, downloads live from qBittorrent. Next: Cleancut (and any long job) calls `brain/progress.report`/`finish`; maybe the phone and TV too.
 - [ ] Desk lights: if the desk still disagrees with the app after Goodnight/Peace, point the HA scenes at the LAN entity `light.desk_lights` and keep only the DIY-scene selects on the cloud one.
 - [ ] **Room sentry on the work iPad** (2026-10-27): on-device person detection while "armed" (an ARM button by the door, DISARM / Face ID on the way in) → Barn Door + one line spoken on TV, iPad and the room speaker; stand down after ~30 s empty. Tell the household it exists. Camera Face ID gate is in the memory backlog too.
 - [ ] **Whole-house Barn Door** ("far off"): glass-break / door sensors in HA; a night break-in puts every room into Barn Door and plays Back in Black.
@@ -145,7 +145,7 @@ Donna already helps answer texts from shared screenshots or pasted text (compani
 - [ ] **Letterboxd** (2026-10-27): pull Nick's diary/ratings (RSS) so JARVIS knows what he's watched and liked, tied into Radarr requests.
 - [ ] **Nick's top 5s** (2026-10-27): his top fives (films, albums, etc.) as standing knowledge Nick can edit.
 - [ ] NAS: allow-listed, confirm-gated "update one container" action (pull + recreate one named container from compose); per-container restart needs a new `recover_stack.sh` verb, i.e. a permission change: ask first.
-- [ ] Put the bus alert id in the APNs payload so tapping a push opens that incident report.
+- [x] Put the bus alert id in the APNs payload so tapping a push opens that incident report (6.98 for warnings/criticals; 6.146: every other push opens its full text).
 
 ### JARVIS TV
 

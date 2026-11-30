@@ -930,6 +930,13 @@ def now_playing(_: None = Depends(authorize)) -> dict[str, object]:
     return playing.snapshot()
 
 
+@app.get("/api/progress")
+def progress(_: None = Depends(authorize)) -> dict[str, object]:
+    """Long jobs and moving downloads with how far along they are, for the iPads' progress bars."""
+    from brain import progress as jobs
+    return jobs.snapshot()
+
+
 @app.post("/api/now-playing/{source}/{action}")
 def now_playing_control(source: str, action: str, _: None = Depends(authorize)) -> dict[str, object]:
     from brain import now_playing as playing

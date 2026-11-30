@@ -202,7 +202,8 @@ struct RootView: View {
         .overlay { VoiceEnrollCard() }  // Teach JARVIS my voice: the line to read
         .fullScreenCover(isPresented: $wakeRinging.showing) { WakeRingingView().environmentObject(settings) }
         .sheet(item: $alertOpener.target) { target in
-            AlertDetailSheet(model: hub, alertID: target.id, onAsk: sendNow, onOpen: openQuickLink)
+            AlertDetailSheet(model: hub, alertID: target.alertID, onAsk: sendNow, onOpen: openQuickLink,
+                             pushTitle: target.title, pushBody: target.body)
                 .environmentObject(settings)
         }
         // While the iPad's lens is on, its reactors draw the green orb.

@@ -3,15 +3,20 @@ import UIKit
 
 /// One alert, in full: what happened (every word of it, selectable), what
 /// JARVIS is doing about it, and what Nick can do: Fix it, Ask JARVIS (sent
-/// straight to Chat), Copy, Dismiss. Opened from a Needs attention row.
+/// straight to Chat), Copy, Dismiss. Opened from a Needs attention row or
+/// a tapped push; a push with no alert behind it (info alerts, reminders)
+/// shows its own full text, which the banner cuts off.
 struct AlertDetailSheet: View {
     @ObservedObject var model: HubViewModel
-    let alertID: Int
+    let alertID: Int?
     /// Sends a message to JARVIS now and switches to Chat.
     var onAsk: ((String) -> Void)?
     /// Takes Nick to what the alert is about (Transfers, Services, …); the
     /// sheet closes first. Nil hides those links (Schwab's login still works).
     var onOpen: ((QuickLink) -> Void)? = nil
+    /// The tapped push's words, for when there's no alert (or it's cleared).
+    var pushTitle = ""
+    var pushBody = ""
     @Environment(\.dismiss) private var dismiss
     @State private var schwabLoggingIn = false
     @State private var outcome: String?
@@ -21,7 +26,10 @@ struct AlertDetailSheet: View {
     @State private var fetching = true
 
     /// The live copy, so autopilot's progress updates while the sheet is open.
-    private var alert: JarvisAlert? { model.alerts.value?.first { $0.id == alertID } }
+    private var alert: JarvisAlert? {
+        guard let alertID else { return nil }
+        return model.alerts.value?.first { $0.id == alertID }
+    }
 
     var body: some View {
         NavigationStack {
@@ -46,23 +54,27 @@ struct AlertDetailSheet: View {
                         actions(alert)
                     }
                     .padding(20)
-                } else if fetching {
+                } else if fetching && alertID != nil {
                     ProgressView().frame(maxWidth: .infinity).padding(.top, 80)
+                } else if alertID == nil {
+                    pushText.padding(20)
                 } else {
                     VStack(spacing: 10) {
                         Image(systemName: "checkmark.circle").font(.largeTitle).foregroundStyle(JarvisTheme.success)
                         Text("This one's cleared.").font(.headline)
                         Text("It was fixed or dismissed.").font(.subheadline).foregroundStyle(.secondary)
+                        if !pushBody.isEmpty { pushText.padding(.top, 14) }
                     }
                     .frame(maxWidth: .infinity)
                     .padding(.top, 80)
+                    .padding(.horizontal, 20)
                 }
             }
             .task {
-                if alert == nil { await model.refreshAlerts() }
+                if alertID != nil, alert == nil { await model.refreshAlerts() }
                 fetching = false
             }
-            .navigationTitle("Alert")
+            .navigationTitle(alertID == nil ? "Notification" : "Alert")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
         }
@@ -76,6 +88,29 @@ struct AlertDetailSheet: View {
                 }
             }
         }
+    }
+
+    /// The push as it arrived, every word, selectable.
+    private var pushText: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            if !pushTitle.isEmpty {
+                Text(pushTitle).font(.title3.weight(.semibold)).textSelection(.enabled)
+            }
+            Text(pushBody)
+                .font(.body)
+                .textSelection(.enabled)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(14)
+                .background(JarvisTheme.cyan.opacity(0.06), in: .rect(cornerRadius: 14))
+            if let onAsk {
+                Button {
+                    dismiss()
+                    onAsk("About this notification: \(pushTitle) - \(pushBody)")
+                } label: { Label("Ask JARVIS", systemImage: "bubble.left.and.text.bubble.right") }
+                .buttonStyle(.bordered)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     /// The one tap that answers an alert, by what raised it.

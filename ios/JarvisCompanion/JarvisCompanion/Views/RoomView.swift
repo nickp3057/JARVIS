@@ -386,14 +386,24 @@ struct RoomView: View {
     static let houseTrafficKey = "room.houseTraffic"
 
     /// A tap on the night screen: screen back on, and the tap-to-wake light.
+    /// On the nightstand a light with white comes on neutral white
+    /// (`neutralKelvin`), never whatever rainbow or colour it was turned off
+    /// in (Nick, 2026-11-29: the lamp).
     private func wakeFromNight() {
         lightsOut = false
         asleep = false
         tappedAwake = true
-        if let light = model.entities.value?.first(where: { $0.entityID == tapLight }), !light.isOn {
+        guard let light = model.entities.value?.first(where: { $0.entityID == tapLight }), !light.isOn else { return }
+        if padRole == .nightstand, let details = light.light, details.temperature {
+            let low = details.minKelvin ?? Self.neutralKelvin, high = details.maxKelvin ?? Self.neutralKelvin
+            model.setLight(light, kelvin: min(max(Self.neutralKelvin, low), high))
+        } else {
             model.toggle(light, to: true)
         }
     }
+
+    /// Neutral white for the nightstand's tap-to-wake light.
+    static let neutralKelvin = 4000
 
     /// Lights Nick can pick for tap-to-wake. Never the fan light (it's only
     /// ever turned off).
@@ -631,6 +641,8 @@ struct RoomView: View {
             RoomIsland(model: model).padding(.top, 14)
             // Spotify (and TV shows) in the same spot and style (Nick, 2026-11-29).
             NowPlayingIsland(model: model)
+            // Downloads and long jobs, only while something's running (Nick, 2026-11-29).
+            JobProgressStrip()
             Spacer(minLength: 0)
             bottomButtons
         }

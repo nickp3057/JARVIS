@@ -1368,6 +1368,10 @@ struct JarvisAPIClient {
         try await getJSON(NowPlaying.self, path: "api/now-playing")
     }
 
+    func jobProgress() async throws -> JobProgress {
+        try await getJSON(JobProgress.self, path: "api/progress")
+    }
+
     /// play, pause, next or previous on `source` ("spotify" or "tv").
     func nowPlayingControl(source: String, action: String) async throws {
         struct Ack: Decodable { let ok: Bool }

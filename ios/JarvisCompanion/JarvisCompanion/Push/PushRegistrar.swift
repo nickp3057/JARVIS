@@ -133,7 +133,16 @@ final class PushAppDelegate: NSObject, UIApplicationDelegate, UNUserNotification
             // An alert push: open its sheet (Fix it, Ask JARVIS, ...).
             let at = (content.userInfo["alert_at"] as? NSNumber)?.doubleValue
             Task { @MainActor in
-                AlertOpener.shared.open(id: id, createdAt: at)
+                AlertOpener.shared.open(id: id, createdAt: at, title: content.title, body: content.body)
+                completionHandler()
+            }
+            return
+        }
+        if action == UNNotificationDefaultActionIdentifier, !content.body.isEmpty {
+            // Any other push (info alerts, reminders, downloads): its full
+            // text, which the banner cuts off (Nick, 2026-11-29).
+            Task { @MainActor in
+                AlertOpener.shared.open(id: nil, createdAt: nil, title: content.title, body: content.body)
                 completionHandler()
             }
             return
@@ -186,14 +195,19 @@ final class AlertOpener: ObservableObject {
     static let shared = AlertOpener()
 
     struct Target: Identifiable, Equatable {
-        let id: Int
+        let id = UUID()
+        /// A bus alert on Needs attention; nil for a push that's just its text.
+        let alertID: Int?
         let createdAt: Double?
+        /// The push's own words: shown when there's no alert to open, or it's cleared.
+        let title: String
+        let body: String
     }
 
     @Published var target: Target?
 
-    func open(id: Int, createdAt: Double?) {
-        target = Target(id: id, createdAt: createdAt)
+    func open(id: Int?, createdAt: Double?, title: String = "", body: String = "") {
+        target = Target(alertID: id, createdAt: createdAt, title: title, body: body)
     }
 }
 
