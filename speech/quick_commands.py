@@ -164,6 +164,9 @@ def run(text: str) -> QuickResult | None:
     return None
 
 
+_NEVER_BULK = {"switch.wii_u"}
+
+
 def _all_off_except(keep_text: str) -> QuickResult | None:
     """Every allowlisted light, fan and plug that's on goes off, except the
     ones named ("fan", "fan and lamp"). None if a name doesn't match, so the
@@ -180,6 +183,10 @@ def _all_off_except(keep_text: str) -> QuickResult | None:
     errors = []
     for entity in entities:
         if entity["entity_id"] in keep or entity["state"] != "on":
+            continue
+        # Lights, fans and plugs only, and never the Wii U (Nick's rule: it's
+        # powered only while he plays; cutting it mid-game loses the game).
+        if entity.get("domain") not in ("light", "switch", "fan") or entity["entity_id"] in _NEVER_BULK:
             continue
         result = status_hub.home_control(entity["entity_id"], "off", settle=False)
         if result.get("error"):

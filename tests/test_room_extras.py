@@ -17,6 +17,9 @@ ENTITIES = [
     {"entity_id": "light.lamp", "friendly_name": "Lamp", "domain": "light", "state": "on"},
     {"entity_id": "light.desk_lights_2", "friendly_name": "Desk Lights", "domain": "light", "state": "off"},
     {"entity_id": "switch.scentsy_socket_1", "friendly_name": "Candle Warmer", "domain": "switch", "state": "on"},
+    # Never switched in bulk: the Wii U (Nick's rule) and anything not a light, fan or plug.
+    {"entity_id": "switch.wii_u", "friendly_name": "Wii U", "domain": "switch", "state": "on"},
+    {"entity_id": "media_player.room_tv", "friendly_name": "Room TV", "domain": "media_player", "state": "on"},
 ]
 
 
