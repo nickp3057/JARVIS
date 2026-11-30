@@ -28,6 +28,8 @@ struct JobProgressItem: Decodable, Equatable, Identifiable {
     static func left(_ seconds: Int) -> String {
         if seconds < 60 { return "<1 min left" }
         if seconds < 3600 { return "\(seconds / 60) min left" }
+        // A crawling torrent says "319 h 2 min": days read better past two of them.
+        if seconds >= 48 * 3600 { return "\(Int((Double(seconds) / 86400).rounded())) days left" }
         let hours = seconds / 3600, minutes = (seconds % 3600) / 60
         return minutes == 0 ? "\(hours) h left" : "\(hours) h \(minutes) min left"
     }
