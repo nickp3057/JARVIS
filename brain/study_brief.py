@@ -245,21 +245,23 @@ def _get_client() -> Any | None:
     return _client
 
 
-_WRITE_TOOL = {
-    "name": "write_briefs",
-    "description": "Return the notification body for each brief, in order.",
-    "input_schema": {
-        "type": "object",
-        "properties": {
-            "bodies": {
-                "type": "array",
-                "items": {"type": "string"},
-                "description": "One plain-text body per brief, same order as given.",
-            }
-        },
-        "required": ["bodies"],
-    },
-}
+def _write_tool(briefs: list[dict[str, Any]]) -> dict[str, Any]:
+    """One required string field per brief (``brief_1`` ... ``brief_N``).
+
+    It used to be one ``bodies`` array, and the model kept returning a
+    single string with every brief run together (one body for three, daily
+    in jarvis.log, 2026-11-05..29), so the template went out instead. A
+    named field per brief can't be merged that way."""
+    properties = {
+        f"brief_{n}": {"type": "string",
+                       "description": f"Plain-text body for brief {n} (day {b['id']}) only."}
+        for n, b in enumerate(briefs, start=1)
+    }
+    return {
+        "name": "write_briefs",
+        "description": "Return the notification body for each brief, one field per brief.",
+        "input_schema": {"type": "object", "properties": properties, "required": list(properties)},
+    }
 
 
 def _system_prompt(cfg: dict[str, Any]) -> str:
@@ -297,7 +299,7 @@ def compose_bodies_with_model(client: Any, briefs: list[dict[str, Any]], cfg: di
         model=_model(),
         max_tokens=600,
         system=_system_prompt(cfg),
-        tools=[_WRITE_TOOL],
+        tools=[_write_tool(briefs)],
         tool_choice={"type": "tool", "name": "write_briefs"},
         messages=[{"role": "user", "content": json.dumps(payload, ensure_ascii=False)}],
     )
@@ -307,7 +309,11 @@ def compose_bodies_with_model(client: Any, briefs: list[dict[str, Any]], cfg: di
     for block in getattr(response, "content", []) or []:
         if getattr(block, "type", None) == "tool_use":
             raw = getattr(block, "input", None) or {}
-            found = raw.get("bodies") or []
+            named = [raw.get(f"brief_{n}") for n in range(1, len(briefs) + 1)]
+            if all(isinstance(b, str) for b in named):
+                bodies = [b.strip() for b in named]
+                break
+            found = raw.get("bodies") or []  # the old array shape, still accepted
             if isinstance(found, str):
                 # Models sometimes hand the array back JSON-encoded as one
                 # string; iterating it gave one "body" per character.

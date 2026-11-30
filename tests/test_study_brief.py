@@ -45,8 +45,12 @@ class _FakeClient:
         if self.fail:
             raise RuntimeError("model down")
         n = len(__import__("json").loads(kwargs["messages"][0]["content"]))
-        bodies = self.bodies if self.bodies is not None else [f"Brief {i}, sir." for i in range(n)]
-        return SimpleNamespace(content=[SimpleNamespace(type="tool_use", input={"bodies": bodies})])
+        self.tool = kwargs["tools"][0]
+        if self.bodies is None:  # the named-field shape the tool asks for
+            answer = {f"brief_{i + 1}": f"Brief {i}, sir." for i in range(n)}
+        else:
+            answer = {"bodies": self.bodies}
+        return SimpleNamespace(content=[SimpleNamespace(type="tool_use", input=answer)])
 
 
 class SettingsAndKeywordTests(unittest.TestCase):
@@ -219,6 +223,15 @@ class CompositionTests(unittest.TestCase):
         bodies = json.dumps([f"Brief {i}, sir." for i in range(n)])
         payload = study_brief.compose(EVENTS, now=NOW, client=_FakeClient(bodies=bodies))
         self.assertEqual(payload["composed_by"], "model")
+        self.assertEqual(payload["briefs"][0]["body"], "Brief 0, sir.")
+
+    def test_tool_asks_for_one_required_field_per_brief(self) -> None:
+        client = _FakeClient()
+        payload = study_brief.compose(EVENTS, now=NOW, client=client)
+        self.assertEqual(payload["composed_by"], "model")
+        n = len(study_brief.plan_briefs(EVENTS, now=NOW, cfg=study_brief.settings())[:study_brief._MODEL_BRIEFS])
+        schema = client.tool["input_schema"]
+        self.assertEqual(schema["required"], [f"brief_{i}" for i in range(1, n + 1)])
         self.assertEqual(payload["briefs"][0]["body"], "Brief 0, sir.")
 
     def test_wrong_count_from_model_falls_back(self) -> None:
